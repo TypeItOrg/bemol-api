@@ -5,18 +5,19 @@ import ar.edu.utn.frvm.typeit.boero_api.auth.entities.RefreshToken;
 import ar.edu.utn.frvm.typeit.boero_api.auth.entities.User;
 import ar.edu.utn.frvm.typeit.boero_api.auth.entities.UserSession;
 import ar.edu.utn.frvm.typeit.boero_api.auth.exceptions.InvalidCredentialsException;
-import ar.edu.utn.frvm.typeit.boero_api.auth.exceptions.UserDisabledException;
 import ar.edu.utn.frvm.typeit.boero_api.auth.interfaces.RefreshTokenRepository;
-import ar.edu.utn.frvm.typeit.boero_api.auth.interfaces.UserRepository;
 import ar.edu.utn.frvm.typeit.boero_api.auth.interfaces.UserSessionRepository;
 import ar.edu.utn.frvm.typeit.boero_api.auth.payloads.requests.LoginRequest;
 import ar.edu.utn.frvm.typeit.boero_api.auth.payloads.responses.AuthResponse;
+import ar.edu.utn.frvm.typeit.boero_api.auth.security.InstitutionalUsername;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,66 +25,59 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LoginUseCase {
 
-  private final UserRepository userRepository;
+  private final AuthenticationManager authenticationManager;
   private final UserSessionRepository userSessionRepository;
   private final RefreshTokenRepository refreshTokenRepository;
-  private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
   private final JwtProperties jwtProperties;
 
   @Transactional
   public AuthResponse execute(LoginRequest request, HttpServletRequest httpRequest) {
-    User user =
-        userRepository
-            .findByPersonDocumentNumberAndInstitution_Id(
-                request.documentNumber(), request.institutionId())
-            .orElseThrow(InvalidCredentialsException::new);
+    String principal =
+        InstitutionalUsername.format(request.institutionId(), request.documentNumber());
 
-    if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+    Authentication authentication;
+    try {
+      authentication =
+          authenticationManager.authenticate(
+              UsernamePasswordAuthenticationToken.unauthenticated(principal, request.password()));
+    } catch (BadCredentialsException e) {
       throw new InvalidCredentialsException();
     }
 
-    if (!user.isEnabled()) {
-      throw new UserDisabledException();
-    }
+    User user = (User) authentication.getPrincipal();
 
     boolean rememberMe = Boolean.TRUE.equals(request.rememberMe());
 
     UserSession session =
         UserSession.builder()
             .userId(user.getId())
-            .ipAddress(clientIp(httpRequest))
+            .ipAddress(AuthRequestMetadata.clientIp(httpRequest))
             .userAgent(httpRequest.getHeader("User-Agent"))
             .rememberMe(rememberMe)
             .build();
     userSessionRepository.save(session);
 
     String familyId = UUID.randomUUID().toString();
-    String rawRefresh = jwtService.generateRefreshToken();
+    String rawRefresh = UUID.randomUUID().toString();
     RefreshToken refreshToken =
         RefreshToken.builder()
             .sessionId(session.getId())
             .tokenHash(JwtService.hashToken(rawRefresh))
             .familyId(familyId)
-            .expiresAt(LocalDateTime.now().plus(refreshDuration(rememberMe)))
+            .expiresAt(LocalDateTime.now().plus(jwtProperties.refreshExpiration(rememberMe)))
             .build();
     refreshTokenRepository.save(refreshToken);
 
-    String accessToken = jwtService.generateAccessToken(user, session.getId());
-    return AuthResponse.of(user, accessToken, rawRefresh);
-  }
-
-  private Duration refreshDuration(boolean rememberMe) {
-    return rememberMe
-        ? jwtProperties.rememberMeTokenExpiration()
-        : jwtProperties.refreshTokenExpiration();
-  }
-
-  private static String clientIp(HttpServletRequest request) {
-    String forwardedFor = request.getHeader("X-Forwarded-For");
-    if (forwardedFor != null && !forwardedFor.isBlank()) {
-      return forwardedFor.split(",")[0].trim();
-    }
-    return request.getRemoteAddr();
+    String accessToken =
+        jwtService.generateAccessToken(
+            InstitutionalAccessTokenInput.builder()
+                .userId(user.getId())
+                .personId(user.getPerson().getId())
+                .institutionId(user.getInstitutionId())
+                .documentNumber(user.getDocumentNumber())
+                .sessionId(session.getId())
+                .build());
+    return AuthResponse.of(user, user.getPerson().getId(), accessToken, rawRefresh);
   }
 }
