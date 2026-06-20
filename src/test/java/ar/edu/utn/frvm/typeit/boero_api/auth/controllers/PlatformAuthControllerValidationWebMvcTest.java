@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ar.edu.utn.frvm.typeit.boero_api.auth.services.GetCurrentPlatformAccountUseCase;
 import ar.edu.utn.frvm.typeit.boero_api.auth.services.IsSessionActiveUseCase;
 import ar.edu.utn.frvm.typeit.boero_api.auth.services.JwtService;
 import ar.edu.utn.frvm.typeit.boero_api.auth.services.PlatformLoginUseCase;
@@ -34,6 +35,7 @@ class PlatformAuthControllerValidationWebMvcTest {
   @MockitoBean private PlatformLoginUseCase platformLoginUseCase;
   @MockitoBean private PlatformRefreshTokenUseCase platformRefreshTokenUseCase;
   @MockitoBean private PlatformLogoutUseCase platformLogoutUseCase;
+  @MockitoBean private GetCurrentPlatformAccountUseCase getCurrentPlatformAccountUseCase;
   @MockitoBean private JwtService jwtService;
   @MockitoBean private TokenBlacklistService tokenBlacklistService;
   @MockitoBean private IsSessionActiveUseCase isSessionActiveUseCase;
