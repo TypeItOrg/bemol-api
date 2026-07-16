@@ -3,15 +3,12 @@ package ar.edu.utn.frvm.typeit.boero_api.authorization.controllers;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.RequiresAnyPermission;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.RequiresInstitutionAccess;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.RequiresPermission;
-import ar.edu.utn.frvm.typeit.boero_api.authorization.RequiresPlatformRole;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.enums.PermissionCode;
-import ar.edu.utn.frvm.typeit.boero_api.authorization.enums.PlatformRoleCode;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.enums.SystemRoleCode;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.payloads.AssignRoleRequest;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.payloads.PersonRoleResponse;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.payloads.SystemRoleListResponse;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.services.AssignPersonRoleUseCase;
-import ar.edu.utn.frvm.typeit.boero_api.authorization.services.BootstrapInstitutionalAuthorityUseCase;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.services.InstitutionalCallerGuard;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.services.ListPersonRolesUseCase;
 import ar.edu.utn.frvm.typeit.boero_api.authorization.services.ListSystemRolesUseCase;
@@ -40,7 +37,6 @@ public class RoleController {
   private final AssignPersonRoleUseCase assignPersonRoleUseCase;
   private final RevokePersonRoleUseCase revokePersonRoleUseCase;
   private final ListSystemRolesUseCase listSystemRolesUseCase;
-  private final BootstrapInstitutionalAuthorityUseCase bootstrapInstitutionalAuthorityUseCase;
 
   @GetMapping(value = "/institutions/{institutionId}/people/{personId}/roles", version = Version.V1)
   @RequiresInstitutionAccess
@@ -88,15 +84,5 @@ public class RoleController {
   public SystemRoleListResponse listSystemRoles(Authentication authentication) {
     institutionalCallerGuard.ensureInstitutionalPrincipal(authentication);
     return SystemRoleListResponse.from(listSystemRolesUseCase.execute());
-  }
-
-  @PostMapping(
-      value = "/platform/institutions/{institutionId}/authority/{personId}",
-      version = Version.V1)
-  @ResponseStatus(HttpStatus.CREATED)
-  @RequiresPlatformRole(PlatformRoleCode.PLATFORM_ADMIN)
-  public PersonRoleResponse bootstrapInstitutionalAuthority(
-      @PathVariable UUID institutionId, @PathVariable UUID personId) {
-    return bootstrapInstitutionalAuthorityUseCase.execute(institutionId, personId);
   }
 }
