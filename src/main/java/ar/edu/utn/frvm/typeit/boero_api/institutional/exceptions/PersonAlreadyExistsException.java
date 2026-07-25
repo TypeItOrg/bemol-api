@@ -1,10 +1,10 @@
 package ar.edu.utn.frvm.typeit.boero_api.institutional.exceptions;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import ar.edu.utn.frvm.typeit.boero_api.common.exceptions.ApplicationException;
+import ar.edu.utn.frvm.typeit.boero_api.common.exceptions.ErrorCategory;
 
-public class PersonAlreadyExistsException extends ResponseStatusException {
+public class PersonAlreadyExistsException extends ApplicationException {
   public PersonAlreadyExistsException() {
-    super(HttpStatus.CONFLICT, InstitutionMessages.PERSON_ALREADY_EXISTS);
+    super(ErrorCategory.CONFLICT, InstitutionMessages.PERSON_ALREADY_EXISTS);
   }
 }
