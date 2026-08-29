@@ -29,7 +29,7 @@ public class UpdateEnrollmentApplicationDraftUseCase {
             .findByIdAndPerson_IdAndInstitution_IdAndDeletedAtIsNull(
                 applicationId, principal.personId(), principal.institutionId())
             .orElseThrow(EnrollmentApplicationNotFoundException::new);
-    enrollmentDraftDataValidator.validate(principal.institutionId(), request.data());
+    enrollmentDraftDataValidator.validate(principal.institutionId(), application, request.data());
     application.replaceDraftData(request.data());
     return EnrollmentApplicationResponse.from(enrollmentApplicationRepository.save(application));
   }
