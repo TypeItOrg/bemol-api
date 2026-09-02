@@ -1,6 +1,8 @@
 package ar.edu.utn.frvm.typeit.boero_api.enrollment.services;
 
+import ar.edu.utn.frvm.typeit.boero_api.academic.interfaces.StudyPlanSpaceInstrumentRepository;
 import ar.edu.utn.frvm.typeit.boero_api.academic.interfaces.StudyPlanSpaceRepository;
+import ar.edu.utn.frvm.typeit.boero_api.academic.payloads.StudyPlanSpaceInstrumentOptionResponse;
 import ar.edu.utn.frvm.typeit.boero_api.academic.payloads.StudyPlanSpaceResponse;
 import ar.edu.utn.frvm.typeit.boero_api.auth.filters.JwtAuthenticatedUser;
 import ar.edu.utn.frvm.typeit.boero_api.enrollment.exceptions.EnrollmentApplicationNotFoundException;
@@ -19,6 +21,7 @@ public class ListEnrollmentApplicationStudyPlanSpacesUseCase {
   private final EnrollmentApplicationRepository enrollmentApplicationRepository;
   private final EnrollmentEffectiveStudyPlanResolver enrollmentEffectiveStudyPlanResolver;
   private final StudyPlanSpaceRepository studyPlanSpaceRepository;
+  private final StudyPlanSpaceInstrumentRepository studyPlanSpaceInstrumentRepository;
 
   @Transactional(readOnly = true)
   public List<StudyPlanSpaceResponse> execute(
@@ -31,10 +34,32 @@ public class ListEnrollmentApplicationStudyPlanSpacesUseCase {
             .orElseThrow(EnrollmentApplicationNotFoundException::new);
     final var effectiveStudyPlan =
         enrollmentEffectiveStudyPlanResolver.resolve(principal.institutionId(), application);
-    return studyPlanSpaceRepository
-        .findEligibleByStudyPlanId(principal.institutionId(), effectiveStudyPlan.getId())
-        .stream()
-        .map(StudyPlanSpaceResponse::from)
+    final var studyPlanSpaces =
+        studyPlanSpaceRepository.findEligibleByStudyPlanId(
+            principal.institutionId(), effectiveStudyPlan.getId());
+    final var allowedInstrumentsByStudyPlanSpaceId =
+        studyPlanSpaceInstrumentRepository
+            .findActiveByStudyPlanSpaceIds(
+                principal.institutionId(),
+                studyPlanSpaces.stream().map(space -> space.getId()).toList())
+            .stream()
+            .collect(
+                java.util.stream.Collectors.groupingBy(
+                    relation -> relation.getStudyPlanSpace().getId(),
+                    java.util.stream.Collectors.mapping(
+                        relation ->
+                            new StudyPlanSpaceInstrumentOptionResponse(
+                                relation.getInstrument().getId(),
+                                relation.getInstrument().getName()),
+                        java.util.stream.Collectors.toList())));
+
+    return studyPlanSpaces.stream()
+        .map(
+            studyPlanSpace ->
+                StudyPlanSpaceResponse.from(
+                    studyPlanSpace,
+                    allowedInstrumentsByStudyPlanSpaceId.getOrDefault(
+                        studyPlanSpace.getId(), List.of())))
         .toList();
   }
 }
