@@ -1,8 +1,11 @@
 package ar.edu.utn.frvm.typeit.boero_api.enrollment.exceptions;
 
-public class EnrollmentPeriodClosedException extends RuntimeException {
+import ar.edu.utn.frvm.typeit.boero_api.common.exceptions.ApplicationException;
+import ar.edu.utn.frvm.typeit.boero_api.common.exceptions.ErrorCategory;
+
+public class EnrollmentPeriodClosedException extends ApplicationException {
 
   public EnrollmentPeriodClosedException() {
-    super("No existe un período de inscripción habilitado actualmente.");
+    super(ErrorCategory.CONFLICT, "No existe un período de inscripción habilitado actualmente.");
   }
 }
