@@ -37,4 +37,17 @@ public class ApplicantEducationBackground extends SoftDeletable {
 
   @Column(name = "secondary_school", length = 255)
   private String secondarySchool;
+
+  @Column(name = "school_origin", length = 150)
+  private String schoolOrigin;
+
+  @Column(name = "current_grade_year", length = 50)
+  private String currentGradeYear;
+
+  @Column(name = "secondary_completed", nullable = false)
+  @Builder.Default
+  private boolean secondaryCompleted = false;
+
+  @Column(name = "secondary_degree_title", length = 150)
+  private String secondaryDegreeTitle;
 }
