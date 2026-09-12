@@ -46,10 +46,13 @@ public class InstitutionalEnrollmentApplicationController {
   public PaginatedResponse<EnrollmentApplicationResponse> list(
       @PathVariable final UUID institutionId,
       @RequestParam(required = false) final EnrollmentApplicationStatus status,
+      @RequestParam(required = false) final UUID trainingPathId,
+      @RequestParam(defaultValue = "false") final boolean open,
       @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC)
           final Pageable pageable) {
     return PaginatedResponse.from(
-        listEnrollmentApplicationsUseCase.execute(institutionId, status, pageable));
+        listEnrollmentApplicationsUseCase.execute(
+            institutionId, status, trainingPathId, open, pageable));
   }
 
   @GetMapping(value = "/{applicationId}", version = Version.V1)
