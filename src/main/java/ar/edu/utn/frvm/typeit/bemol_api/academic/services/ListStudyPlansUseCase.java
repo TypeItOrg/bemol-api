@@ -55,6 +55,7 @@ public class ListStudyPlansUseCase {
             .map(StudyPlanResponse::from));
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<StudyPlanResponse> execute(
       final @Nullable UUID institutionId,
       final @Nullable String search,
@@ -63,6 +64,7 @@ public class ListStudyPlansUseCase {
     return execute(institutionId, search, status, null, null, false, pageable);
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<StudyPlanResponse> execute(
       final UUID institutionId,
       final @Nullable String search,

@@ -163,13 +163,12 @@ public class EnrollmentApplicationService {
     final var before = application.auditSnapshot();
     if (request.getData() != null) {
       final var submittedAnswers = request.getData().getCustomAnswers();
+      final var definition =
+          form.getFormVersion() == null ? null : form.getFormVersion().getDefinition();
       final var answers =
           submittedAnswers == null
               ? null
-              : customAnswers.validate(
-                  form.getFormVersion() == null ? null : form.getFormVersion().getDefinition(),
-                  submittedAnswers,
-                  false);
+              : customAnswers.validate(definition, submittedAnswers, false);
       drafts.update(application, request.getData());
       if (answers != null) {
         application.replaceCustomAnswers(answers);

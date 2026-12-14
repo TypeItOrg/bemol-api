@@ -97,9 +97,10 @@ public class PersonOwnAccessService {
       return "INSTITUTION_REQUIRED";
     }
     if (user != null) {
-      return !user.isSelfAccessEnabled()
-          ? "DISABLED"
-          : user.requiresEmailVerification() ? "INVITATION_PENDING" : "ENABLED";
+      if (!user.isSelfAccessEnabled()) {
+        return "DISABLED";
+      }
+      return user.requiresEmailVerification() ? "INVITATION_PENDING" : "ENABLED";
     }
     return pending ? "INVITATION_PENDING" : "NO_ACCOUNT";
   }

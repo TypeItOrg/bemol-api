@@ -34,17 +34,7 @@ final class EnrollmentDraftDataMapper {
                 ? health(application.getHealthInclusion())
                 : null)
         .responsible(responsible(application.getResponsible()))
-        .preference(
-            form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES)
-                ? preference(application.getPreference())
-                : form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT)
-                    ? PreferenceDto.builder()
-                        .preferredShift(
-                            application.getPreference() == null
-                                ? null
-                                : application.getPreference().getPreferredShift())
-                        .build()
-                    : null)
+        .preference(resolvePreference(form, application.getPreference()))
         .careerSelection(
             path == null ? new CareerSelectionDto() : new CareerSelectionDto(path.getId()))
         .courses(
@@ -62,6 +52,22 @@ final class EnrollmentDraftDataMapper {
         .attachments(attachments(application, includeAttachments))
         .customAnswers(includeFormDetails ? form.getCustomAnswers() : null)
         .build();
+  }
+
+  private static @Nullable PreferenceDto resolvePreference(
+      final ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplicationFormState
+          form,
+      final @Nullable ApplicantPreference applicantPreference) {
+    if (form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES)) {
+      return preference(applicantPreference);
+    }
+    if (form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT)) {
+      return PreferenceDto.builder()
+          .preferredShift(
+              applicantPreference == null ? null : applicantPreference.getPreferredShift())
+          .build();
+    }
+    return null;
   }
 
   private static PersonalDataDto personal(final @Nullable Person person) {

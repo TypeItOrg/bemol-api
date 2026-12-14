@@ -20,6 +20,7 @@ public class ListCitiesUseCase {
   private final CityRepository cityRepository;
   private final ProvinceRepository provinceRepository;
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<CityListItemResponse> execute(
       @Nullable String search, Pageable pageable) {
     final String normalizedSearch = SearchNormalization.normalizeSearch(search);

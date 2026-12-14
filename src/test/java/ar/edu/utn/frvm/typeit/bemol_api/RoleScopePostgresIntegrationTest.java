@@ -564,7 +564,7 @@ class RoleScopePostgresIntegrationTest extends DatabaseMigrationTestSupport {
         .isInstanceOf(AccessDeniedException.class);
     assertThat(
             enrollments
-                .listInstitutional(institution, null, null, PageRequest.of(0, 1))
+                .listInstitutional(institution, null, null, null, null, PageRequest.of(0, 1))
                 .totalItems())
         .isZero();
     assertThatThrownBy(() -> enrollments.get(institution, enrollmentId))

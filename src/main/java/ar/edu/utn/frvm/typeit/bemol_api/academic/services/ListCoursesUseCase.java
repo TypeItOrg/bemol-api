@@ -130,6 +130,7 @@ public class ListCoursesUseCase {
             : mapped);
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<CourseResponse> execute(
       final UUID institutionId,
       final @Nullable String search,

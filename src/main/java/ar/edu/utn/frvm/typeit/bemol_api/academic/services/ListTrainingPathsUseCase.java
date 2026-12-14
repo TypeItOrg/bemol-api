@@ -30,6 +30,7 @@ public class ListTrainingPathsUseCase {
             .map(TrainingPathResponse::from));
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<TrainingPathResponse> execute(
       final @Nullable UUID institutionId,
       final @Nullable String search,

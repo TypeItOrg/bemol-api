@@ -30,6 +30,7 @@ public class ListShiftsUseCase {
             .map(ShiftResponse::from));
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<ShiftResponse> execute(
       final UUID institutionId,
       final @Nullable String search,

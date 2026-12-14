@@ -78,12 +78,16 @@ public class EnrollmentCustomAnswersValidator {
       case NUMBER -> numberError(value);
       case DATE -> dateError(value);
       case BOOLEAN -> value instanceof Boolean ? null : EnrollmentAnswerMessages.TYPE_INVALID;
-      case SINGLE_CHOICE ->
-          value instanceof String option
-              ? (hasOption(question, option) ? null : EnrollmentAnswerMessages.OPTION_INVALID)
-              : EnrollmentAnswerMessages.TYPE_INVALID;
+      case SINGLE_CHOICE -> singleChoiceError(question, value);
       case MULTIPLE_CHOICE -> choicesError(question, value);
     };
+  }
+
+  private static @Nullable String singleChoiceError(final Question question, final Object value) {
+    if (!(value instanceof String option)) {
+      return EnrollmentAnswerMessages.TYPE_INVALID;
+    }
+    return hasOption(question, option) ? null : EnrollmentAnswerMessages.OPTION_INVALID;
   }
 
   private static @Nullable String textError(

@@ -40,6 +40,7 @@ public class ListAcademicSpacesUseCase {
             .map(AcademicSpaceResponse::from));
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<AcademicSpaceResponse> execute(
       final @Nullable UUID institutionId,
       final @Nullable String search,

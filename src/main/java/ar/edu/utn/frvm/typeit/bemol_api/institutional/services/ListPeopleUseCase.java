@@ -45,15 +45,11 @@ public class ListPeopleUseCase {
     final String normalizedSearch = SearchNormalization.normalizeSearch(search);
     final boolean hasFilter = normalizedSearch != null || roleId != null || status != null;
 
+    final @Nullable String statusName = status == null ? null : status.name();
     final Page<Person> peoplePage =
         hasFilter
             ? personRepository.search(
-                institutionId,
-                normalizedSearch,
-                roleId,
-                status == null ? null : status.name(),
-                now,
-                pageable)
+                institutionId, normalizedSearch, roleId, statusName, now, pageable)
             : personRepository.findByInstitution_IdAndDeletedFalse(institutionId, pageable);
 
     if (peoplePage.isEmpty()) {

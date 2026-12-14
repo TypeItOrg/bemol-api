@@ -31,13 +31,13 @@ public class PlatformAdminBootstrap implements ApplicationRunner {
   @Transactional
   public void run(ApplicationArguments args) {
     if (!platformAdminProperties.hasPassword()) {
-      log.warn("Platform admin bootstrap skipped: app.platform-admin.password is not configured");
+      log.warn("[Bootstrap] Platform admin skipped, reason: password not configured");
       return;
     }
 
     String email = platformAdminProperties.resolvedEmail();
     if (email == null) {
-      log.warn("Platform admin bootstrap skipped: app.platform-admin.email is not configured");
+      log.warn("[Bootstrap] Platform admin skipped, reason: email not configured");
       return;
     }
 
@@ -57,6 +57,6 @@ public class PlatformAdminBootstrap implements ApplicationRunner {
                             .build()));
 
     assignPlatformRoleUseCase.execute(account, PlatformRoleCode.PLATFORM_ADMIN, false);
-    log.info("Platform admin account ensured for {}", email);
+    log.info("[Bootstrap] Platform admin account ensured, accountId: {}", account.getId());
   }
 }

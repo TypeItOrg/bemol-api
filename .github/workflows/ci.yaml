@@ -43,6 +43,18 @@ jobs:
       - name: Check code structure, nullness and compiler warnings
         run: ./gradlew --no-daemon --build-cache --continue codeStructureCheck staticAnalysis --profile
 
+      - name: Verify existing Flyway migrations are immutable
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          changed=$(git diff --name-only --diff-filter=MD "origin/${{ github.base_ref }}...HEAD" -- src/main/resources/db/migration/)
+          if [ -n "$changed" ]; then
+            echo "::error::Existing Flyway migrations must not be modified or deleted:"
+            echo "$changed"
+            exit 1
+          fi
+
       - name: Upload compiler diagnostics
         if: always()
         uses: actions/upload-artifact@v7.0.2

@@ -31,6 +31,7 @@ sourceSets.each { sourceSet ->
         options.errorprone {
             enabled = true
             disableAllChecks = true
+            error('MissingBraces')
             error('NullAway')
             error('RequireExplicitNullMarking')
             option('NullAway:OnlyNullMarked', 'true')
