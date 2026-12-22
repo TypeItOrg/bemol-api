@@ -69,15 +69,13 @@ public class UpdateStudyPlanSpaceUseCase {
                 request.academicSpaceId(), institutionId)
             .orElseThrow(AcademicSpaceNotFoundException::new);
     final var level = resolveLevel(plan.getId(), request.academicLevelId());
+    final UUID requestedLevelId = level == null ? null : level.getId();
+    final UUID existingLevelId =
+        existing.getAcademicLevel() == null ? null : existing.getAcademicLevel().getId();
     if (courseRepository != null
         && courseRepository.existsByStudyPlanSpaceId(existing.getId())
         && (!existing.getAcademicSpace().getId().equals(space.getId())
-            || (existing.getAcademicLevel() == null
-                ? level != null
-                : !existing
-                    .getAcademicLevel()
-                    .getId()
-                    .equals(level == null ? null : level.getId())))) {
+            || !java.util.Objects.equals(existingLevelId, requestedLevelId))) {
       throw new AcademicConflictException(AcademicMessages.COURSE_SPACE_NOT_IN_PLAN);
     }
     final var instruments = resolveInstruments(institutionId, request.instrumentIds());

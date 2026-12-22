@@ -53,8 +53,7 @@ public class InstitutionalHostContext {
       return Optional.empty();
     }
     final URI base = properties.baseUri();
-    final int effectivePort =
-        base.getPort() == -1 ? (base.getScheme().equals("https") ? 443 : 80) : base.getPort();
+    final int effectivePort = resolveEffectivePort(base);
     if (hostname == null || parsed.getPort() != -1 && parsed.getPort() != effectivePort) {
       throw new InvalidInstitutionalHostException();
     }
@@ -171,5 +170,12 @@ public class InstitutionalHostContext {
     if (context.isPresent() && !context.get().institutionId().equals(institutionId)) {
       throw new InstitutionalContextMismatchException();
     }
+  }
+
+  private static int resolveEffectivePort(final URI base) {
+    if (base.getPort() != -1) {
+      return base.getPort();
+    }
+    return base.getScheme().equals("https") ? 443 : 80;
   }
 }

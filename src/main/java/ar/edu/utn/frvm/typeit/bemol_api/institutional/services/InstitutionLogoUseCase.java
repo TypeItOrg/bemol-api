@@ -135,8 +135,7 @@ public class InstitutionLogoUseCase {
         new TransactionSynchronization() {
           @Override
           public void afterCompletion(final int status) {
-            final String unused =
-                status == STATUS_COMMITTED ? oldKey : status == STATUS_ROLLED_BACK ? newKey : null;
+            final @Nullable String unused = unusedStorageKey(status, newKey, oldKey);
             if (unused != null) {
               try {
                 storage.deletePhysicalFile(unused);
@@ -146,5 +145,16 @@ public class InstitutionLogoUseCase {
             }
           }
         });
+  }
+
+  private static @Nullable String unusedStorageKey(
+      final int status, final @Nullable String newKey, final @Nullable String oldKey) {
+    if (status == TransactionSynchronization.STATUS_COMMITTED) {
+      return oldKey;
+    }
+    if (status == TransactionSynchronization.STATUS_ROLLED_BACK) {
+      return newKey;
+    }
+    return null;
   }
 }

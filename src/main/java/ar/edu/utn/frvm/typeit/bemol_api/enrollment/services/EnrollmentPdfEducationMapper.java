@@ -19,12 +19,7 @@ final class EnrollmentPdfEducationMapper {
     final var level = education.getEducationLevel();
     final var attending = education.getCurrentlyStudying();
     fields.add(field("Asiste actualmente", answer(attending)));
-    fields.add(
-        field(
-            Boolean.TRUE.equals(attending)
-                ? "Nivel actual"
-                : Boolean.FALSE.equals(attending) ? "Máximo nivel alcanzado" : "Nivel educativo",
-            educationLevel(level)));
+    fields.add(field(educationLevelLabel(attending), educationLevel(level)));
     if (level != EducationLevel.NO_SCHOOLING || education.getSchoolOrigin() != null) {
       fields.add(
           field(
@@ -59,6 +54,16 @@ final class EnrollmentPdfEducationMapper {
       fields.add(field("Escuela secundaria", education.getSecondarySchool()));
     }
     return new Section("Escolaridad", List.copyOf(fields));
+  }
+
+  private static String educationLevelLabel(final @Nullable Boolean attending) {
+    if (Boolean.TRUE.equals(attending)) {
+      return "Nivel actual";
+    }
+    if (Boolean.FALSE.equals(attending)) {
+      return "Máximo nivel alcanzado";
+    }
+    return "Nivel educativo";
   }
 
   private static String educationLevel(final @Nullable EducationLevel level) {

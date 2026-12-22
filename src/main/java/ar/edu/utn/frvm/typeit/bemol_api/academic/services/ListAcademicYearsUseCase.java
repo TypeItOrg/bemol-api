@@ -73,6 +73,7 @@ public class ListAcademicYearsUseCase {
     return execute(institutionId, search, status, year, startDate, endDate, null, false, pageable);
   }
 
+  @Transactional(readOnly = true)
   public PaginatedResponse<AcademicYearResponse> execute(
       final UUID institutionId,
       final @Nullable String search,

@@ -18,12 +18,14 @@ public record CourseEnrollmentGradeArchivedResponse(
 
   public static CourseEnrollmentGradeArchivedResponse from(
       final CourseEnrollmentGradeHistory event) {
-    final String evaluation =
-        event.getEvaluationBefore() != null
-            ? event.getEvaluationBefore()
-            : (event.getPublishedEvaluationBefore() != null
-                ? event.getPublishedEvaluationBefore()
-                : "Nota");
+    final String evaluation;
+    if (event.getEvaluationBefore() != null) {
+      evaluation = event.getEvaluationBefore();
+    } else if (event.getPublishedEvaluationBefore() != null) {
+      evaluation = event.getPublishedEvaluationBefore();
+    } else {
+      evaluation = "Nota";
+    }
     final @Nullable BigDecimal value =
         event.getValueBefore() != null ? event.getValueBefore() : event.getPublishedValueBefore();
 

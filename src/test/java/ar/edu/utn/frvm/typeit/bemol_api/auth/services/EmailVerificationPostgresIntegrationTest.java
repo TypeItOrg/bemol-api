@@ -287,7 +287,9 @@ class EmailVerificationPostgresIntegrationTest {
 
   static void await(CountDownLatch latch) {
     try {
-      if (!latch.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Timeout");
+      if (!latch.await(10, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("Timeout");
+      }
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(exception);

@@ -360,8 +360,9 @@ class PasskeyConcurrencyPostgresIntegrationTest {
 
   private static void await(final CountDownLatch latch) {
     try {
-      if (!latch.await(10, TimeUnit.SECONDS))
+      if (!latch.await(10, TimeUnit.SECONDS)) {
         throw new IllegalStateException("Timed out waiting for transaction");
+      }
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(exception);

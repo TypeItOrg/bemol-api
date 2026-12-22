@@ -55,6 +55,7 @@ public class RequestInstitutionalPasswordRecoveryUseCase {
             });
   }
 
+  @Transactional
   public void requestForUser(final User user) {
     if (canRecoverPassword(user)) {
       limiter.mail(user.getPerson().getId());

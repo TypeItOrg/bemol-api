@@ -45,28 +45,27 @@ public class InstitutionalDevUserBootstrap implements ApplicationRunner {
   @Transactional
   public void run(ApplicationArguments args) {
     if (!institutionalDevUserProperties.hasPassword()) {
-      log.warn(
-          "Institutional dev user bootstrap skipped: app.institutional-dev-user.password is not configured");
+      log.warn("[Bootstrap] Institutional dev user skipped, reason: password not configured");
       return;
     }
 
     UUID institutionId = institutionalDevUserProperties.institutionId();
     if (institutionId == null) {
-      log.warn(
-          "Institutional dev user bootstrap skipped: app.institutional-dev-user.institution-id is not configured");
+      log.warn("[Bootstrap] Institutional dev user skipped, reason: institution-id not configured");
       return;
     }
 
     String documentNumber = institutionalDevUserProperties.resolvedDocumentNumber();
     if (documentNumber == null) {
       log.warn(
-          "Institutional dev user bootstrap skipped: app.institutional-dev-user.document-number is not configured");
+          "[Bootstrap] Institutional dev user skipped, reason: document-number not configured");
       return;
     }
 
     Optional<Institution> institution = institutionRepository.findById(institutionId);
     if (institution.isEmpty()) {
-      log.warn("Institutional dev user bootstrap skipped: institution {} not found", institutionId);
+      log.warn(
+          "[Bootstrap] Institutional dev user skipped, institutionId: {} not found", institutionId);
       return;
     }
 
@@ -79,8 +78,8 @@ public class InstitutionalDevUserBootstrap implements ApplicationRunner {
           .findByPerson_IdAndInstitution_Id(person.getId(), institutionId)
           .isPresent()) {
         log.info(
-            "Institutional dev user already exists for document {} in institution {}",
-            documentNumber,
+            "[Bootstrap] Institutional dev user already exists, personId: {}, institutionId: {}",
+            person.getId(),
             institutionId);
         return;
       }
@@ -118,8 +117,8 @@ public class InstitutionalDevUserBootstrap implements ApplicationRunner {
     userRepository.save(user);
     assignPersonSystemRoleUseCase.execute(person, SystemRoleCode.APPLICANT, false);
     log.info(
-        "Institutional dev user ensured for document {} in institution {}",
-        person.getDocumentNumber(),
+        "[Bootstrap] Institutional dev user ensured, personId: {}, institutionId: {}",
+        person.getId(),
         institution.getId());
   }
 }

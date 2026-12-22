@@ -107,6 +107,9 @@ final class EnrollmentPdfDataMapper {
   }
 
   static String answer(final @Nullable Boolean answer) {
-    return answer == null ? "Sin informar" : answer ? "Sí" : "No";
+    if (answer == null) {
+      return "Sin informar";
+    }
+    return answer ? "Sí" : "No";
   }
 }

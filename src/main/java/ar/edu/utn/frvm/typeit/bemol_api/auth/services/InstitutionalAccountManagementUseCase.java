@@ -82,18 +82,22 @@ public class InstitutionalAccountManagementUseCase {
             .map(value -> OwnAccessResponse.Invitation.from(value, clock.instant()))
             .orElse(null);
     final String status =
-        user.map(
-                value ->
-                    !value.isAccessEnabled()
-                        ? "INSTITUTION_BLOCKED"
-                        : !value.isSelfAccessEnabled()
-                            ? "DISABLED"
-                            : value.requiresEmailVerification() ? "INVITATION_PENDING" : "ENABLED")
+        user.map(InstitutionalAccountManagementUseCase::resolveUserAccessStatus)
             .orElse(
                 invitation != null && "PENDING".equals(invitation.status())
                     ? "INVITATION_PENDING"
                     : "NO_ACCOUNT");
     return new OwnAccessResponse(status, invitation);
+  }
+
+  private static String resolveUserAccessStatus(final User value) {
+    if (!value.isAccessEnabled()) {
+      return "INSTITUTION_BLOCKED";
+    }
+    if (!value.isSelfAccessEnabled()) {
+      return "DISABLED";
+    }
+    return value.requiresEmailVerification() ? "INVITATION_PENDING" : "ENABLED";
   }
 
   void issue(final Person person, final String email, final AccessInvitationPurpose purpose) {
