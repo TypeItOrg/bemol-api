@@ -8,4 +8,4 @@ public record InstitutionalAcademicReportResponse(
     AcademicCycleActivityResponse cycle,
     List<AcademicCycleActivityResponse> history,
     List<TeacherStudentCountResponse> teachers,
-    List<AcademicReportCountResponse> approvedSpaces) {}
+    List<ApprovedSpaceCountResponse> approvedSpaces) {}

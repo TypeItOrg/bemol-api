@@ -113,7 +113,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
 
     final var result = report.execute(f.institutionId(), f.yearId());
 
-    assertThat(result.cycle()).isEqualTo(new AcademicCycleActivityResponse(YEAR, 3, 3, 2, 1, 1, 1));
+    assertThat(result.cycle()).isEqualTo(new AcademicCycleActivityResponse(YEAR, 3, 2, 2, 1, 1, 1));
     assertThat(result.history())
         .extracting(activity -> activity.year())
         .containsExactly(YEAR - 2, YEAR);
@@ -124,7 +124,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     assertThat(instruments())
         .containsExactly(
             tuple("Guitarra", InstrumentIcon.PIANO, 1L, 2L),
-            tuple("Piano", InstrumentIcon.PIANO, 0L, 1L),
+            tuple("Piano", InstrumentIcon.PIANO, 0L, 0L),
             tuple("Violín", InstrumentIcon.PIANO, 1L, 1L));
   }
 
@@ -134,12 +134,88 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
 
     final var result = report.execute(f.institutionId(), f.yearId());
 
-    assertThat(result.cycle()).isEqualTo(new AcademicCycleActivityResponse(YEAR, 2, 2, 1, 1, 1, 1));
+    assertThat(result.cycle()).isEqualTo(new AcademicCycleActivityResponse(YEAR, 2, 1, 1, 1, 1, 1));
     assertThat(result.teachers()).extracting(item -> item.count()).containsExactly(2L);
     assertThat(instruments())
         .containsExactly(
             tuple("Guitarra", InstrumentIcon.PIANO, 1L, 2L),
-            tuple("Piano", InstrumentIcon.PIANO, 0L, 1L));
+            tuple("Piano", InstrumentIcon.PIANO, 0L, 0L));
+  }
+
+  @Test
+  void countsEachApprovedStudentOncePerSpaceOfAPlan() {
+    grant(null);
+    tx(
+        () -> {
+          final var institution = em.getReference(Institution.class, f.institutionId());
+          final var year = em.getReference(AcademicYear.class, f.yearId());
+          final var teacher = persist(InstitutionalTestData.person(institution, "00020004"));
+          final var plan = plan(institution, "Ciclo básico");
+          final var otherPlan = plan(institution, "Ciclo avanzado");
+          final var choir = space(institution, "Conjunto");
+          final var choirInPlan = placement(plan, choir, 1);
+          final var piano = instrument(institution, "Oboe");
+          final var first = courseClass(choirInPlan, year, piano, teacher);
+          final var second =
+              courseClass(choirInPlan, year, instrument(institution, "Arpa"), teacher);
+          final var other = courseClass(placement(otherPlan, choir, 1), year, piano, teacher);
+          final var ana = student(institution, "00020021");
+          final var bruno = student(institution, "00020022");
+
+          finish(ana, first, AcademicEnrollmentStatus.PASSED);
+          finish(ana, second, AcademicEnrollmentStatus.PROMOTED);
+          finish(bruno, first, AcademicEnrollmentStatus.PROMOTED);
+          finish(student(institution, "00020023"), first, AcademicEnrollmentStatus.REGULARIZED);
+          finish(student(institution, "00020024"), first, AcademicEnrollmentStatus.FAILED);
+          finish(ana, other, AcademicEnrollmentStatus.PASSED);
+          em.flush();
+          return plan;
+        });
+
+    final var result = report.execute(f.institutionId(), f.yearId());
+
+    assertThat(result.approvedSpaces())
+        .extracting(item -> item.name(), item -> item.trainingPathName(), item -> item.count())
+        .containsExactly(
+            tuple("Conjunto", "Ciclo básico", 2L),
+            tuple("Conjunto", "Ciclo avanzado", 1L),
+            tuple("Guitarra", "Profesorado", 1L));
+    assertThat(result.cycle().approvals()).isEqualTo(4);
+  }
+
+  @Test
+  void keepsTeachersWithoutStudentsAndSkipsWithdrawals() {
+    grant(null);
+    final List<UUID> teachers =
+        tx(
+            () -> {
+              final var institution = em.getReference(Institution.class, f.institutionId());
+              final var year = em.getReference(AcademicYear.class, f.yearId());
+              final var plan = plan(institution, "Ciclo básico");
+              final var withdrawnOnly =
+                  persist(InstitutionalTestData.person(institution, "00020005"));
+              final var withoutStudents =
+                  persist(InstitutionalTestData.person(institution, "00020006"));
+              final var shared = courseClass(plan, year, "Oboe", 1, withdrawnOnly);
+
+              enroll(student(institution, "00020025"), shared)
+                  .withdraw(
+                      CourseEnrollmentStatus.ADMINISTRATIVELY_WITHDRAWN,
+                      Instant.now(),
+                      null,
+                      "Baja");
+              courseClass(plan, year, "Arpa", 2, withoutStudents);
+              em.flush();
+              return List.of(withdrawnOnly.getId(), withoutStudents.getId());
+            });
+
+    final var result = report.execute(f.institutionId(), f.yearId());
+
+    assertThat(result.teachers())
+        .extracting(item -> item.id(), item -> item.count())
+        .contains(tuple(teachers.get(0), 0L), tuple(teachers.get(1), 0L));
+    assertThat(result.cycle().students()).isEqualTo(3);
+    assertThat(result.cycle().withdrawn()).isEqualTo(2);
   }
 
   @Test
@@ -245,27 +321,44 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
       final int order,
       final Person teacher) {
     final var institution = plan.getInstitution();
-    final var space =
-        persist(
-            AcademicSpace.create(
-                institution,
-                name,
-                null,
-                AcademicSpaceType.SUBJECT,
-                AcademicSpaceFormat.INDIVIDUAL,
-                true));
-    final var placement =
-        persist(
-            StudyPlanSpace.create(
-                institution,
-                plan,
-                space,
-                null,
-                RequirementType.REQUIRED,
-                order,
-                ApprovalMode.PROMOTION));
-    final var instrument =
-        persist(Instrument.create(institution, name, null, InstrumentIcon.PIANO));
+    final var instrument = instrument(institution, name);
+    return courseClass(placement(plan, space(institution, name), order), year, instrument, teacher);
+  }
+
+  private Instrument instrument(final Institution institution, final String name) {
+    return persist(Instrument.create(institution, name, null, InstrumentIcon.PIANO));
+  }
+
+  private AcademicSpace space(final Institution institution, final String name) {
+    return persist(
+        AcademicSpace.create(
+            institution,
+            name,
+            null,
+            AcademicSpaceType.SUBJECT,
+            AcademicSpaceFormat.INDIVIDUAL,
+            true));
+  }
+
+  private StudyPlanSpace placement(
+      final StudyPlan plan, final AcademicSpace space, final int order) {
+    return persist(
+        StudyPlanSpace.create(
+            plan.getInstitution(),
+            plan,
+            space,
+            null,
+            RequirementType.REQUIRED,
+            order,
+            ApprovalMode.PROMOTION));
+  }
+
+  private CourseClass courseClass(
+      final StudyPlanSpace placement,
+      final AcademicYear year,
+      final Instrument instrument,
+      final Person teacher) {
+    final var institution = placement.getInstitution();
     final var course = persist(Course.create(institution, placement, year, instrument));
     final var courseClass = persist(CourseClass.create(institution, course, 1));
     persist(CourseClassTeacher.create(institution, courseClass, teacher));
@@ -282,6 +375,11 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
             CourseEnrollmentSource.MANUAL,
             null,
             Instant.now()));
+  }
+
+  private void finish(
+      final Student student, final CourseClass courseClass, final AcademicEnrollmentStatus result) {
+    enroll(student, courseClass).recordAcademicResult(result, Instant.now(), "Resultado");
   }
 
   private void grant(final @Nullable UUID onlyPath) {

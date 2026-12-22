@@ -96,6 +96,7 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
       FROM Course course
       JOIN course.instrument instrument
       LEFT JOIN CourseEnrollment enrollment ON enrollment.course.id = course.id AND enrollment.institution.id = :institutionId
+        AND enrollment.status IN (ENROLLED, COMPLETED)
       WHERE course.institution.id = :institutionId
         AND course.academicYear.id = :academicYearId
         AND course.deletedAt IS NULL
