@@ -117,6 +117,12 @@ public final class EnrollmentIntegrityViolationTranslator {
     return switch (name) {
       case "course_enrollment_academic_requirements_check" ->
           validation(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+      case "academic_exception_immutable" ->
+          validation(PrerequisiteExceptionMessages.EXCEPTION_IMMUTABLE);
+      case "academic_exception_enrollment_consistency",
+          "academic_exception_prerequisite_consistency",
+          "academic_enrollment_exceptions_enrollment_prerequisite_unique" ->
+          validation(PrerequisiteExceptionMessages.EXCEPTION_CONSISTENCY_INVALID);
       case "course_enrollment_schedules_active_slot_unique",
           "course_enrollment_schedules_capacity_check" ->
           validation(EnrollmentMessages.COURSE_CAPACITY_EXCEEDED);

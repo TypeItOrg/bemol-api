@@ -33,7 +33,7 @@ public class CreateCourseEnrollmentUseCase {
   private final CourseEnrollmentContext context;
   private final CourseEnrollmentSchedules schedules;
   private final CourseEnrollmentAvailability availability;
-  private final AcademicEligibilityService eligibility;
+  private final AcademicEnrollmentExceptionService exceptions;
   private final CourseEnrollmentRepository enrollments;
   private final EnrollmentApplicationCourseRepository applications;
   private final StudentRepository students;
@@ -63,7 +63,9 @@ public class CreateCourseEnrollmentUseCase {
     final var course = context.activeCourse(institutionId, request.courseId());
     final var courseClass = context.courseClass(institutionId, course, request.courseClassId());
     final var assignments = schedules.resolve(course, courseClass, request.assignments());
-    eligibility.requireEligible(institutionId, student.getPerson().getId(), course);
+    final var pendingException =
+        exceptions.resolveForEnrollment(
+            institutionId, student.getPerson(), course, request.prerequisiteExceptionReason());
     availability.requireAvailable(institutionId, student, course, assignments);
 
     final var enrollment =
@@ -77,6 +79,9 @@ public class CreateCourseEnrollmentUseCase {
             clock.instant());
     enrollments.save(enrollment);
     schedules.persist(institution, enrollment, assignments);
+    if (pendingException != null) {
+      exceptions.persistAll(institution, enrollment, pendingException);
+    }
     journal.record(
         institution,
         enrollment,
@@ -84,8 +89,8 @@ public class CreateCourseEnrollmentUseCase {
         CourseEnrollmentStatus.ENROLLED,
         null,
         AcademicEnrollmentStatus.IN_PROGRESS,
-        "MANUAL_ENROLLMENT",
-        null,
+        pendingException == null ? "MANUAL_ENROLLMENT" : "MANUAL_ENROLLMENT_WITH_EXCEPTION",
+        pendingException == null ? null : pendingException.reason(),
         authorityPersonId);
     journal.flush();
     approvals.reevaluateApprovedPendingForCourse(institutionId, course.getId());
@@ -133,7 +138,9 @@ public class CreateCourseEnrollmentUseCase {
     final var student =
         context.getOrCreateStudent(
             institution, applicationCourse.getEnrollmentApplication().getApplicantPerson());
-    eligibility.requireEligible(institutionId, student.getPerson().getId(), course);
+    final var pendingException =
+        exceptions.resolveForEnrollment(
+            institutionId, student.getPerson(), course, request.prerequisiteExceptionReason());
     availability.requireAvailable(institutionId, student, course, assignments);
 
     final var enrollment =
@@ -148,6 +155,9 @@ public class CreateCourseEnrollmentUseCase {
     enrollment.assignApplicationCourse(applicationCourse);
     enrollments.save(enrollment);
     schedules.persist(institution, enrollment, assignments);
+    if (pendingException != null) {
+      exceptions.persistAll(institution, enrollment, pendingException);
+    }
     applicationCourse.enroll(clock.instant(), authorityPersonId);
     applications.save(applicationCourse);
     journal.snapshot(institution, applicationCourse, courseClass, assignments, authorityPersonId);
@@ -158,8 +168,10 @@ public class CreateCourseEnrollmentUseCase {
         CourseEnrollmentStatus.ENROLLED,
         null,
         AcademicEnrollmentStatus.IN_PROGRESS,
-        "APPLICATION_ENROLLMENT",
-        null,
+        pendingException == null
+            ? "APPLICATION_ENROLLMENT"
+            : "APPLICATION_ENROLLMENT_WITH_EXCEPTION",
+        pendingException == null ? null : pendingException.reason(),
         authorityPersonId);
     journal.flush();
     approvals.reevaluateApprovedPendingForCourse(institutionId, course.getId());

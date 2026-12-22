@@ -131,6 +131,7 @@ public final class DefaultRolePermissions {
               PermissionCode.COURSE_ENROLLMENT_CREATE,
               PermissionCode.COURSE_ENROLLMENT_WITHDRAW,
               PermissionCode.COURSE_ENROLLMENT_ACADEMIC_STATUS_UPDATE,
+              PermissionCode.COURSE_ENROLLMENT_PREREQUISITE_EXCEPTION,
               PermissionCode.COURSE_ENROLLMENT_GRADE_READ,
               PermissionCode.COURSE_ENROLLMENT_GRADE_CREATE,
               PermissionCode.COURSE_ENROLLMENT_GRADE_UPDATE,

@@ -460,6 +460,11 @@ public enum PermissionCode {
       PermissionScope.INSTITUTION,
       PermissionGroup.ENROLLMENT,
       "Modificar resultados académicos"),
+  COURSE_ENROLLMENT_PREREQUISITE_EXCEPTION(
+      "institution:course-enrollment:prerequisite-exception",
+      PermissionScope.INSTITUTION,
+      PermissionGroup.ENROLLMENT,
+      "Autorizar excepciones de correlatividades"),
   ENROLLMENT_APPLICATION_COURSE_READ(
       "institution:enrollment-application-course:read",
       PermissionScope.INSTITUTION,
@@ -524,6 +529,7 @@ public enum PermissionCode {
           COURSE_ENROLLMENT_CREATE,
           COURSE_ENROLLMENT_WITHDRAW,
           COURSE_ENROLLMENT_ACADEMIC_STATUS_UPDATE,
+          COURSE_ENROLLMENT_PREREQUISITE_EXCEPTION,
           COURSE_ENROLLMENT_GRADE_READ,
           COURSE_ENROLLMENT_GRADE_CREATE,
           COURSE_ENROLLMENT_GRADE_UPDATE,

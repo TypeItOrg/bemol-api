@@ -3,10 +3,12 @@ package ar.edu.utn.frvm.typeit.bemol_api.enrollment.services;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.CourseClassTeacherRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.common.web.PaginatedResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CourseEnrollment;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.AcademicEnrollmentExceptionRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseEnrollmentScheduleRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentScheduleResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentTeacherOptionResponse;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.PrerequisiteExceptionResponse;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CourseEnrollmentResponseFactory {
   private final CourseEnrollmentScheduleRepository schedules;
   private final CourseClassTeacherRepository teachers;
+  private final AcademicEnrollmentExceptionRepository exceptions;
 
   public CourseEnrollmentResponse from(final CourseEnrollment enrollment) {
     final var assignments =
@@ -31,8 +34,13 @@ public class CourseEnrollmentResponseFactory {
         teachers.findByCourseClass_IdIn(List.of(enrollment.getCourseClass().getId())).stream()
             .map(assignment -> CourseEnrollmentTeacherOptionResponse.from(assignment.getPerson()))
             .toList();
+    final var prerequisiteExceptions =
+        exceptions.findByCourseEnrollment_IdOrderByAuthorizedAtAsc(enrollment.getId()).stream()
+            .map(PrerequisiteExceptionResponse::from)
+            .toList();
 
-    return CourseEnrollmentResponse.from(enrollment, assignments, teacherOptions);
+    return CourseEnrollmentResponse.from(
+        enrollment, assignments, teacherOptions, prerequisiteExceptions);
   }
 
   public PaginatedResponse<CourseEnrollmentResponse> from(
@@ -65,6 +73,12 @@ public class CourseEnrollmentResponseFactory {
                     schedule -> schedule.getCourseEnrollment().getId(),
                     Collectors.mapping(
                         CourseEnrollmentScheduleResponse::from, Collectors.toList())));
+    final var exceptionsByEnrollment =
+        exceptions.findByCourseEnrollment_IdInOrderByAuthorizedAtAsc(ids).stream()
+            .collect(
+                Collectors.groupingBy(
+                    exception -> exception.getCourseEnrollment().getId(),
+                    Collectors.mapping(PrerequisiteExceptionResponse::from, Collectors.toList())));
 
     return PaginatedResponse.from(
         enrollments.map(
@@ -72,6 +86,7 @@ public class CourseEnrollmentResponseFactory {
                 CourseEnrollmentResponse.from(
                     enrollment,
                     schedulesByEnrollment.getOrDefault(enrollment.getId(), List.of()),
-                    teachersByClass.getOrDefault(enrollment.getCourseClass().getId(), List.of()))));
+                    teachersByClass.getOrDefault(enrollment.getCourseClass().getId(), List.of()),
+                    exceptionsByEnrollment.getOrDefault(enrollment.getId(), List.of()))));
   }
 }

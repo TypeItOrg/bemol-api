@@ -1,6 +1,7 @@
 package ar.edu.utn.frvm.typeit.bemol_api.enrollment.controllers;
 
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.CurrentPrincipal;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.RequiresAnyPermission;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.RequiresInstitutionAccess;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.RequiresPermission;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
@@ -8,6 +9,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.common.web.PaginatedResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.common.web.Version;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.AcademicEnrollmentStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicEligibilityResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentHistoryResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CreateManualCourseEnrollmentRequest;
@@ -16,6 +18,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.OwnWeeklySchedulesRe
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.UpdateAcademicEnrollmentStatusRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.WithdrawCourseEnrollmentRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.CourseEnrollmentService;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.GetCourseEnrollmentEligibilityUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.ListOwnWeeklySchedulesUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.OperatingContextResolver;
 import jakarta.validation.Valid;
@@ -44,8 +47,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class CourseEnrollmentController {
 
   private final CourseEnrollmentService courseEnrollmentService;
+  private final GetCourseEnrollmentEligibilityUseCase courseEnrollmentEligibility;
   private final ListOwnWeeklySchedulesUseCase listOwnWeeklySchedulesUseCase;
   private final OperatingContextResolver operatingContext;
+
+  @GetMapping(value = "/eligibility", version = Version.V1)
+  @RequiresAnyPermission({
+    PermissionCode.COURSE_ENROLLMENT_READ,
+    PermissionCode.COURSE_ENROLLMENT_CREATE,
+    PermissionCode.COURSE_ENROLLMENT_PREREQUISITE_EXCEPTION,
+    PermissionCode.ENROLLMENT_APPLICATION_COURSE_ENROLL
+  })
+  public AcademicEligibilityResponse eligibility(
+      @PathVariable final UUID institutionId,
+      @RequestParam final UUID studentId,
+      @RequestParam final UUID courseId) {
+    return courseEnrollmentEligibility.execute(institutionId, studentId, courseId);
+  }
 
   @GetMapping(version = Version.V1)
   @RequiresPermission(PermissionCode.COURSE_ENROLLMENT_READ)
