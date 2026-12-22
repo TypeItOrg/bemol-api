@@ -26,19 +26,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetStudentAcademicTrajectoryReportUseCase {
   private static final Comparator<StudentAcademicTrajectoryRow> DISPLAY_ORDER =
       Comparator.comparing(
-              StudentAcademicTrajectoryRow::trainingPathName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(StudentAcademicTrajectoryRow::studyPlanName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparingInt(StudentAcademicTrajectoryRow::studyPlanVersion)
+              (StudentAcademicTrajectoryRow row) -> row.trainingPathName(),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.studyPlanName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparingInt(row -> row.studyPlanVersion())
           .thenComparing(
-              StudentAcademicTrajectoryRow::academicLevelOrder,
-              Comparator.nullsLast(Comparator.naturalOrder()))
-          .thenComparingInt(StudentAcademicTrajectoryRow::spaceDisplayOrder)
+              row -> row.academicLevelOrder(), Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparingInt(row -> row.spaceDisplayOrder())
+          .thenComparing(row -> row.academicSpaceName(), String.CASE_INSENSITIVE_ORDER)
           .thenComparing(
-              StudentAcademicTrajectoryRow::academicSpaceName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(
-              StudentAcademicTrajectoryRow::instrumentName,
-              Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER))
-          .thenComparingInt(StudentAcademicTrajectoryRow::academicYear);
+              row -> row.instrumentName(), Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER))
+          .thenComparingInt(row -> row.academicYear());
 
   private final StudentRepository students;
   private final StudentAcademicTrajectoryRepository trajectoryRepository;
@@ -115,7 +113,7 @@ public class GetStudentAcademicTrajectoryReportUseCase {
 
     return bestBySpace.values().stream()
         .sorted(DISPLAY_ORDER)
-        .map(StudentAcademicTrajectoryRow::toItemResponse)
+        .map(row -> row.toItemResponse())
         .toList();
   }
 

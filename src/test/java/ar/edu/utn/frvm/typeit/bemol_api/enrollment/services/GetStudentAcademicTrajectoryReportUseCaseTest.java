@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -222,7 +223,7 @@ class GetStudentAcademicTrajectoryReportUseCaseTest {
       final String firstName,
       final String lastName,
       final String documentNumber,
-      final String fileNumber) {
+      final @Nullable String fileNumber) {
     final var person = mock(Person.class);
     when(person.getFirstName()).thenReturn(firstName);
     when(person.getLastName()).thenReturn(lastName);
@@ -231,7 +232,9 @@ class GetStudentAcademicTrajectoryReportUseCaseTest {
     final var student = mock(Student.class);
     when(student.getId()).thenReturn(studentId);
     when(student.getPerson()).thenReturn(person);
-    when(student.getFileNumber()).thenReturn(fileNumber);
+    if (fileNumber != null) {
+      when(student.getFileNumber()).thenReturn(fileNumber);
+    }
 
     when(students.findByIdAndInstitution_Id(studentId, institutionId))
         .thenReturn(Optional.of(student));
@@ -245,11 +248,11 @@ class GetStudentAcademicTrajectoryReportUseCaseTest {
       final String pathName,
       final UUID spaceId,
       final String spaceName,
-      final String levelName,
-      final Integer levelOrder,
+      final @Nullable String levelName,
+      final @Nullable Integer levelOrder,
       final int spaceOrder,
-      final UUID instrumentId,
-      final String instrumentName,
+      final @Nullable UUID instrumentId,
+      final @Nullable String instrumentName,
       final AcademicEnrollmentStatus status,
       final int year,
       final Instant completedAt) {
