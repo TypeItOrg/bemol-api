@@ -14,6 +14,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentHist
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CreateManualCourseEnrollmentRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.EnrollApplicationCourseRequest;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentEnrollmentCountResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.UpdateAcademicEnrollmentStatusRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.WithdrawCourseEnrollmentRequest;
 import java.util.List;
@@ -76,9 +77,18 @@ public class CourseEnrollmentService {
       final UUID institutionId,
       final @Nullable CourseEnrollmentStatus status,
       final @Nullable AcademicEnrollmentStatus academicStatus,
+      final @Nullable UUID academicYearId,
+      final @Nullable UUID instrumentId,
       final Pageable pageable) {
     return responses.from(
-        enrollments.findByInstitution_Id(institutionId, status, academicStatus, pageable));
+        enrollments.findByInstitution_Id(
+            institutionId, status, academicStatus, academicYearId, instrumentId, pageable));
+  }
+
+  @Transactional(readOnly = true)
+  public List<InstrumentEnrollmentCountResponse> countStudentsByInstrument(
+      final UUID institutionId, final UUID academicYearId) {
+    return enrollments.countStudentsByInstrument(institutionId, academicYearId);
   }
 
   @Transactional(readOnly = true)
