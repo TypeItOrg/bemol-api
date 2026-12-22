@@ -254,7 +254,7 @@ class PrerequisiteExceptionPostgresIntegrationTest extends DatabaseMigrationTest
         new JwtAuthenticatedUser(
             UUID.randomUUID(), personId, "30111222", institutionId, UUID.randomUUID(), "token-1");
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken(principal, null));
+        .setAuthentication(new TestingAuthenticationToken(principal, ""));
   }
 
   private Fixture setupFixture(final int capacity) {

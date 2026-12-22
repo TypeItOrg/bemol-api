@@ -70,7 +70,7 @@ public class AcademicEnrollmentExceptionService {
 
     final String trimmedReason = validateReason(rawReason);
     final var authority = resolveAuthority(institutionId);
-    final var unmetIds = unmet.stream().map(AcademicRequirementResponse::prerequisiteId).toList();
+    final var unmetIds = unmet.stream().map(item -> item.prerequisiteId()).toList();
 
     return new PendingAuthorization(
         trimmedReason,

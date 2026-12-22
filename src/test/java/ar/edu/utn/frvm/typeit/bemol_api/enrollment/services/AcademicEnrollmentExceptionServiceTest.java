@@ -300,6 +300,6 @@ class AcademicEnrollmentExceptionServiceTest {
         new JwtAuthenticatedUser(
             UUID.randomUUID(), personId, "30111222", institutionId, UUID.randomUUID(), "token-1");
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken(principal, null));
+        .setAuthentication(new TestingAuthenticationToken(principal, ""));
   }
 }
