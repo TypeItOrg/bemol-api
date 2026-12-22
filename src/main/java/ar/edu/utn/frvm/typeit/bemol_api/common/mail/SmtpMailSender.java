@@ -30,6 +30,9 @@ public class SmtpMailSender implements MailSender {
       helper.setTo(mailMessage.to());
       helper.setSubject(mailMessage.subject());
       helper.setText(mailMessage.htmlBody(), true);
+      if (mailMessage.replyTo() != null) {
+        helper.setReplyTo(mailMessage.replyTo());
+      }
       javaMailSender.send(message);
     } catch (MessagingException | MailException exception) {
       recordOutcome(mailMessage, MailAuditAction.EMAIL_FAILED);

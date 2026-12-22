@@ -29,6 +29,8 @@ public final class PublicRoutes {
     "/api/v1/admin/auth/refresh"
   };
 
+  private static final String[] CONTACT_ROUTES = {"/api/v1/contact"};
+
   private static final String[] INFRASTRUCTURE_ROUTES = {"/actuator/health/**"};
 
   private static final String[] API_DOCUMENTATION_READ_ROUTES = {
@@ -51,7 +53,7 @@ public final class PublicRoutes {
   };
 
   public static final String[] PUBLIC_ROUTES =
-      Stream.of(AUTH_ROUTES, INFRASTRUCTURE_ROUTES, GREETING_ROUTES)
+      Stream.of(AUTH_ROUTES, CONTACT_ROUTES, INFRASTRUCTURE_ROUTES, GREETING_ROUTES)
           .flatMap(Stream::of)
           .toArray(String[]::new);
 
