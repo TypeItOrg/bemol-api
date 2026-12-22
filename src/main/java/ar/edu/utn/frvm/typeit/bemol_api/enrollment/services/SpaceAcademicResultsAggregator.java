@@ -14,20 +14,21 @@ import java.util.UUID;
 
 final class SpaceAcademicResultsAggregator {
   private static final Comparator<SpaceAcademicResultRow> SPACE_ORDER =
-      Comparator.comparing(SpaceAcademicResultRow::trainingPathName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(SpaceAcademicResultRow::studyPlanName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparingInt(SpaceAcademicResultRow::studyPlanVersion)
+      Comparator.comparing(
+              (SpaceAcademicResultRow row) -> row.trainingPathName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.studyPlanName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparingInt(row -> row.studyPlanVersion())
           .thenComparing(
-              SpaceAcademicResultRow::academicLevelOrder,
-              Comparator.nullsLast(Comparator.naturalOrder()))
-          .thenComparingInt(SpaceAcademicResultRow::spaceDisplayOrder)
-          .thenComparing(SpaceAcademicResultRow::academicSpaceName, String.CASE_INSENSITIVE_ORDER);
+              row -> row.academicLevelOrder(), Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparingInt(row -> row.spaceDisplayOrder())
+          .thenComparing(row -> row.academicSpaceName(), String.CASE_INSENSITIVE_ORDER);
 
   private static final Comparator<SpaceAcademicResultRow> STUDENT_ORDER =
-      Comparator.comparing(SpaceAcademicResultRow::studentLastName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(SpaceAcademicResultRow::studentFirstName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(SpaceAcademicResultRow::documentNumber)
-          .thenComparing(SpaceAcademicResultRow::studentId);
+      Comparator.comparing(
+              (SpaceAcademicResultRow row) -> row.studentLastName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.studentFirstName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.documentNumber())
+          .thenComparing(row -> row.studentId());
 
   private SpaceAcademicResultsAggregator() {}
 
@@ -42,8 +43,8 @@ final class SpaceAcademicResultsAggregator {
     }
 
     return buckets.values().stream()
-        .sorted(Comparator.comparing(SpaceBucket::representative, SPACE_ORDER))
-        .map(SpaceBucket::toSummary)
+        .sorted(Comparator.comparing((SpaceBucket bucket) -> bucket.representative(), SPACE_ORDER))
+        .map(bucket -> bucket.toSummary())
         .toList();
   }
 
@@ -79,7 +80,7 @@ final class SpaceAcademicResultsAggregator {
       final Map<UUID, SpaceAcademicResultRow> byStudent) {
     return byStudent.values().stream()
         .sorted(STUDENT_ORDER)
-        .map(SpaceAcademicResultRow::toStudentResponse)
+        .map(row -> row.toStudentResponse())
         .toList();
   }
 
