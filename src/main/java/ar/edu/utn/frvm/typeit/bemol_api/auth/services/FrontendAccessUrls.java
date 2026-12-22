@@ -18,7 +18,9 @@ public class FrontendAccessUrls {
   private final FrontendPublicProperties properties;
 
   public String base(final @Nullable String publicSubdomain) {
-    PublicSubdomainPolicy.validate(publicSubdomain);
+    if (publicSubdomain != null) {
+      PublicSubdomainPolicy.validate(publicSubdomain);
+    }
     final var base = properties.baseUri();
     final String hostname =
         publicSubdomain == null || properties.institutionalBaseDomain().isEmpty()

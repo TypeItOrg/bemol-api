@@ -32,6 +32,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.UpdateInstitution
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.UpdateInstitutionalInstitutionUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -369,7 +370,17 @@ class InstitutionsDocumentsAuditPostgresIntegrationTest extends DatabaseMigratio
 
   private CreateInstitutionRequest institutionRequest(final String name, final UUID cityId) {
     return new CreateInstitutionRequest(
-        name, null, cityId, null, null, null, null, PRIVATE_PHONE, PRIVATE_EMAIL, true);
+        name,
+        null,
+        name.toLowerCase(Locale.ROOT).replace(' ', '-'),
+        cityId,
+        null,
+        null,
+        null,
+        null,
+        PRIVATE_PHONE,
+        PRIVATE_EMAIL,
+        true);
   }
 
   private DocumentDefinitionRequest documentRequest(

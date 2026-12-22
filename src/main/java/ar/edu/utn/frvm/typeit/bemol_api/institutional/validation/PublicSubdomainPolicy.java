@@ -15,10 +15,7 @@ public final class PublicSubdomainPolicy {
   private PublicSubdomainPolicy() {}
 
   public static void validate(final @Nullable String name) {
-    if (name == null) {
-      return;
-    }
-    if (!DNS_LABEL.matcher(name).matches()) {
+    if (name == null || !DNS_LABEL.matcher(name).matches()) {
       throw new InvalidPublicSubdomainException();
     }
     if (RESERVED.contains(name)) {

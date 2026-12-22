@@ -29,7 +29,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.CitySummaryRespon
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.CountryLocationResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.InstitutionAdminListItemResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.InstitutionDetailResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.InstitutionListItemResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.ProvinceSummaryResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.requests.CreateInstitutionRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.requests.UpdateInstitutionWithBrandingRequest;
@@ -38,7 +37,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.GetInstitutionAdm
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.GetInstitutionUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.InstitutionLogoUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.ListInstitutionsAdminUseCase;
-import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.ListInstitutionsUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.ResolveInstitutionPublicAccessUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.UpdateInstitutionStatusUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.UpdateInstitutionWithBrandingUseCase;
@@ -83,73 +81,12 @@ class InstitutionControllerWebMvcTest {
   @MockitoBean private IsSessionActiveUseCase isSessionActiveUseCase;
   @MockitoBean private IsPlatformSessionActiveUseCase isPlatformSessionActiveUseCase;
   @MockitoBean private AuthorizationService authorizationService;
-  @MockitoBean private ListInstitutionsUseCase listInstitutionsUseCase;
   @MockitoBean private ListInstitutionsAdminUseCase listInstitutionsAdminUseCase;
   @MockitoBean private GetInstitutionUseCase getInstitutionUseCase;
   @MockitoBean private GetInstitutionAdminUseCase getInstitutionAdminUseCase;
   @MockitoBean private CreateInstitutionUseCase createInstitutionUseCase;
   @MockitoBean private UpdateInstitutionWithBrandingUseCase updateInstitutionUseCase;
   @MockitoBean private UpdateInstitutionStatusUseCase updateInstitutionStatusUseCase;
-
-  @Test
-  @DisplayName("Should list institutions without authentication")
-  void list_returnsPublicInstitutions() throws Exception {
-    when(listInstitutionsUseCase.execute(isNull(), isNull(), any()))
-        .thenReturn(
-            PaginatedResponse.<InstitutionListItemResponse>builder()
-                .items(
-                    List.of(
-                        InstitutionListItemResponse.builder()
-                            .id(INSTITUTION_ID)
-                            .name("Conservatorio Boero")
-                            .country(
-                                CountryLocationResponse.builder()
-                                    .countryId(COUNTRY_ID)
-                                    .name("Argentina")
-                                    .isoCode("ARG")
-                                    .build())
-                            .city("Villa Maria")
-                            .province("Cordoba")
-                            .active(true)
-                            .build()))
-                .page(0)
-                .size(20)
-                .totalItems(1)
-                .totalPages(1)
-                .build());
-
-    mockMvc
-        .perform(get("/api/v1/institutions"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items[0].id").value(INSTITUTION_ID.toString()))
-        .andExpect(jsonPath("$.items[0].country.countryId").value(COUNTRY_ID.toString()))
-        .andExpect(jsonPath("$.items[0].country.name").value("Argentina"))
-        .andExpect(jsonPath("$.items[0].country.isoCode").value("ARG"))
-        .andExpect(jsonPath("$.items[0].active").value(true))
-        .andExpect(jsonPath("$.items[0].email").doesNotExist())
-        .andExpect(jsonPath("$.items[0].phoneNumber").doesNotExist());
-  }
-
-  @Test
-  @DisplayName("Should pass public institution filters to use case")
-  void list_passesPublicFiltersToUseCase() throws Exception {
-    when(listInstitutionsUseCase.execute(eq("boero"), eq(true), any()))
-        .thenReturn(
-            PaginatedResponse.<InstitutionListItemResponse>builder()
-                .items(List.of())
-                .page(0)
-                .size(20)
-                .totalItems(0)
-                .totalPages(0)
-                .build());
-
-    mockMvc
-        .perform(
-            get("/api/v1/institutions").queryParam("search", "boero").queryParam("active", "true"))
-        .andExpect(status().isOk());
-
-    verify(listInstitutionsUseCase).execute(eq("boero"), eq(true), any());
-  }
 
   @Test
   @DisplayName("Should return institution detail without authentication")
@@ -212,6 +149,30 @@ class InstitutionControllerWebMvcTest {
                 .contentType(APPLICATION_JSON)
                 .content(createPayload()))
         .andExpect(status().isCreated());
+  }
+
+  @Test
+  @DisplayName("Should require a subdomain to create or update an institution")
+  void createAndUpdate_returnBadRequestWithoutSubdomain() throws Exception {
+    var authentication = new TestingAuthenticationToken(platformPrincipal(PLATFORM_ACCOUNT_ID), "");
+    stubPlatformAdminAccess(true);
+
+    mockMvc
+        .perform(
+            post("/api/v1/admin/institutions")
+                .principal(authentication)
+                .contentType(APPLICATION_JSON)
+                .content(createPayload().replace("\"cboero\"", "\"\"")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.publicSubdomain").exists());
+    mockMvc
+        .perform(
+            put("/api/v1/admin/institutions/{id}", INSTITUTION_ID)
+                .principal(authentication)
+                .contentType(APPLICATION_JSON)
+                .content(updateData(updatePayload()).replace("\"cboero\"", "null")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.publicSubdomain").exists());
   }
 
   @Test
@@ -432,6 +393,7 @@ class InstitutionControllerWebMvcTest {
     return """
         {
           "name": "Conservatorio Boero",
+          "publicSubdomain": "cboero",
           "active": true,
           "cityId": "%s"
         }
@@ -441,7 +403,7 @@ class InstitutionControllerWebMvcTest {
 
   private static String updateData(final String institution) {
     return """
-        {"institution": %s, "publicSubdomain": null, "logoIntent": "KEEP"}
+        {"institution": %s, "publicSubdomain": "cboero", "logoIntent": "KEEP"}
         """
         .formatted(institution);
   }

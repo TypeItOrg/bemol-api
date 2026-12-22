@@ -82,7 +82,7 @@ public class Institution extends Auditable implements AuditSubject {
   @Builder.Default
   private boolean active = true;
 
-  public void changePublicSubdomain(final @Nullable String publicSubdomain) {
+  public void changePublicSubdomain(final String publicSubdomain) {
     PublicSubdomainPolicy.validate(publicSubdomain);
     this.publicSubdomain = publicSubdomain;
   }

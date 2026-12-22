@@ -14,6 +14,8 @@ import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Country;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Province;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.exceptions.CityNotFoundException;
+import ar.edu.utn.frvm.typeit.bemol_api.institutional.exceptions.InvalidPublicSubdomainException;
+import ar.edu.utn.frvm.typeit.bemol_api.institutional.exceptions.PublicSubdomainAlreadyExistsException;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.CityRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.InstitutionRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.requests.CreateInstitutionRequest;
@@ -52,6 +54,7 @@ class CreateInstitutionUseCaseTest {
         new CreateInstitutionRequest(
             "Conservatorio Boero",
             "  Boero  ",
+            "cboero",
             cityId,
             "San Martin",
             "123",
@@ -62,7 +65,7 @@ class CreateInstitutionUseCaseTest {
             active);
 
     when(cityRepository.findById(cityId)).thenReturn(Optional.of(city));
-    when(institutionRepository.save(any(Institution.class)))
+    when(institutionRepository.saveAndFlush(any(Institution.class)))
         .thenAnswer(
             invocation -> {
               Institution institution = invocation.getArgument(0);
@@ -89,11 +92,12 @@ class CreateInstitutionUseCaseTest {
     var response = createInstitutionUseCase.execute(request);
 
     ArgumentCaptor<Institution> captor = ArgumentCaptor.forClass(Institution.class);
-    verify(institutionRepository).save(captor.capture());
+    verify(institutionRepository).saveAndFlush(captor.capture());
     verify(institutionRoleProvisioner).provision(savedInstitution.get());
     final Institution created = captor.getValue();
     assertThat(created.getName()).isEqualTo(request.name());
     assertThat(created.getShortName()).isEqualTo("Boero");
+    assertThat(created.getPublicSubdomain()).isEqualTo("cboero");
     assertThat(created.getCity()).isSameAs(city);
     assertThat(created.getStreet()).isEqualTo(request.street());
     assertThat(created.getNumber()).isEqualTo(request.number());
@@ -115,14 +119,55 @@ class CreateInstitutionUseCaseTest {
     UUID cityId = UUID.randomUUID();
     CreateInstitutionRequest request =
         new CreateInstitutionRequest(
-            "Conservatorio Boero", null, cityId, null, null, null, null, null, null, true);
+            "Conservatorio Boero",
+            null,
+            "cboero",
+            cityId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            true);
 
     when(cityRepository.findById(cityId)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> createInstitutionUseCase.execute(request))
         .isInstanceOf(CityNotFoundException.class);
 
-    verify(institutionRepository, never()).save(any());
+    verify(institutionRepository, never()).saveAndFlush(any());
+  }
+
+  @Test
+  @DisplayName("Should throw when the subdomain is reserved or already taken")
+  void execute_throwsWhenSubdomainIsNotAvailable() {
+    final UUID cityId = UUID.randomUUID();
+    when(cityRepository.findById(cityId)).thenReturn(Optional.of(cityWith(cityId)));
+    when(institutionRepository.existsByPublicSubdomain("cboero")).thenReturn(true);
+
+    assertThatThrownBy(() -> createInstitutionUseCase.execute(requestWith(cityId, "admin")))
+        .isInstanceOf(InvalidPublicSubdomainException.class);
+    assertThatThrownBy(() -> createInstitutionUseCase.execute(requestWith(cityId, "cboero")))
+        .isInstanceOf(PublicSubdomainAlreadyExistsException.class);
+
+    verify(institutionRepository, never()).saveAndFlush(any());
+  }
+
+  private static CreateInstitutionRequest requestWith(
+      final UUID cityId, final String publicSubdomain) {
+    return new CreateInstitutionRequest(
+        "Conservatorio Boero",
+        null,
+        publicSubdomain,
+        cityId,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true);
   }
 
   private static City cityWith(UUID cityId) {

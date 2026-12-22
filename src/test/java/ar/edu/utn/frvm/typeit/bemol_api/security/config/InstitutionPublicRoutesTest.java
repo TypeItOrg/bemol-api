@@ -17,7 +17,7 @@ class InstitutionPublicRoutesTest {
   void getOnlyRoutes_matchInstitutionReadEndpoints() {
     UUID institutionId = UUID.randomUUID();
 
-    assertThat(matchesGetOnlyRoute("/api/v1/institutions")).isTrue();
+    assertThat(matchesGetOnlyRoute("/api/v1/institutions")).isFalse();
     assertThat(matchesGetOnlyRoute("/api/v1/institutions/by-subdomain/cboero")).isTrue();
     assertThat(matchesGetOnlyRoute("/api/v1/institutions/" + institutionId + "/logo")).isTrue();
     assertThat(matchesGetOnlyRoute("/api/v1/institutions/" + institutionId)).isTrue();

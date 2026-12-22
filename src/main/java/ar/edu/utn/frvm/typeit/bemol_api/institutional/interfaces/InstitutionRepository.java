@@ -21,6 +21,8 @@ public interface InstitutionRepository extends JpaRepository<Institution, UUID> 
   @Transactional(readOnly = true)
   Optional<Institution> findByPublicSubdomainAndActiveTrue(String publicSubdomain);
 
+  boolean existsByPublicSubdomain(String publicSubdomain);
+
   boolean existsByPublicSubdomainAndIdNot(String publicSubdomain, UUID id);
 
   @EntityGraph(attributePaths = {"city", "city.province"})

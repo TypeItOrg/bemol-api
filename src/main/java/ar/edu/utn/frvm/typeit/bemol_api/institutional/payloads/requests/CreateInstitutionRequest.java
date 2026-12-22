@@ -14,6 +14,7 @@ public record CreateInstitutionRequest(
         @Size(max = 255, message = ValidationMessages.NAME_MAX_LENGTH)
         String name,
     @Size(max = 50, message = InstitutionMessages.SHORT_NAME_MAX_LENGTH) @Nullable String shortName,
+    @NotBlank(message = InstitutionMessages.PUBLIC_SUBDOMAIN_REQUIRED) String publicSubdomain,
     @NotNull(message = ValidationMessages.CITY_REQUIRED) UUID cityId,
     @Nullable String street,
     @Size(max = 50, message = ValidationMessages.NUMBER_MAX_LENGTH) @Nullable String number,

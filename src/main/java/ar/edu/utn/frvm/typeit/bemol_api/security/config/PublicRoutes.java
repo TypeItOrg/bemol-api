@@ -40,10 +40,7 @@ public final class PublicRoutes {
   private static final String[] GREETING_ROUTES = {"/api/v1/greeting/**"};
 
   private static final String[] INSTITUTION_READ_ROUTES = {
-    "/api/v1/institutions",
-    "/api/v1/institutions/*",
-    "/api/v1/institutions/by-subdomain/*",
-    "/api/v1/institutions/*/logo"
+    "/api/v1/institutions/*", "/api/v1/institutions/by-subdomain/*", "/api/v1/institutions/*/logo"
   };
 
   private static final String[] LOCATION_READ_ROUTES = {

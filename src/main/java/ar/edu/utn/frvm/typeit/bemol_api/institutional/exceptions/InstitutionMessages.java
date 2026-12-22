@@ -50,6 +50,7 @@ public final class InstitutionMessages {
   public static final String GUARDIAN_LINK_ALREADY_RESOLVED =
       "La solicitud de vinculación ya fue resuelta.";
 
+  public static final String PUBLIC_SUBDOMAIN_REQUIRED = "Ingresá el subdominio de la institución.";
   public static final String PUBLIC_SUBDOMAIN_INVALID =
       "Usá entre 1 y 63 letras minúsculas, números o guiones, sin guiones en los extremos.";
   public static final String PUBLIC_SUBDOMAIN_RESERVED = "Ese subdominio está reservado.";
