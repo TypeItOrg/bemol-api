@@ -8,8 +8,8 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.RequiredCondition;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.RequirementStage;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.PrerequisiteRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.AcademicEnrollmentStatus;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentMessages;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentValidationException;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.PrerequisiteExceptionMessages;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseEnrollmentRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicEligibilityResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicRequirementResponse;
@@ -119,8 +119,24 @@ public class AcademicEligibilityService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void requireEligible(final UUID institutionId, final UUID personId, final Course course) {
-    if (!evaluate(institutionId, personId, course).eligible()) {
-      throw new EnrollmentValidationException(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    final var evaluation = evaluate(institutionId, personId, course);
+    if (!evaluation.eligible()) {
+      final var unmet = evaluation.requirements().stream().filter(req -> !req.satisfied()).toList();
+      throw new EnrollmentValidationException(formatPendingMessage(unmet));
     }
+  }
+
+  public static String formatPendingMessage(final List<AcademicRequirementResponse> unmet) {
+    final String detail =
+        unmet.stream()
+            .map(AcademicEligibilityService::formatRequirementLabel)
+            .collect(Collectors.joining(", "));
+    return PrerequisiteExceptionMessages.PREREQUISITES_PENDING_PREFIX + detail + ".";
+  }
+
+  public static String formatRequirementLabel(final AcademicRequirementResponse requirement) {
+    final String condition =
+        requirement.requiredCondition() == RequiredCondition.PASSED ? "Aprobada" : "Regularizada";
+    return requirement.academicSpaceName() + " (" + condition + ")";
   }
 }

@@ -36,7 +36,8 @@ import org.jspecify.annotations.Nullable;
       "completedAt",
       "withdrawnAt",
       "version",
-      "schedules"
+      "schedules",
+      "prerequisiteExceptions"
     })
 public record CourseEnrollmentResponse(
     UUID id,
@@ -63,17 +64,26 @@ public record CourseEnrollmentResponse(
     @Schema(nullable = true) @Nullable Instant completedAt,
     @Schema(nullable = true) @Nullable Instant withdrawnAt,
     Long version,
-    List<CourseEnrollmentScheduleResponse> schedules) {
+    List<CourseEnrollmentScheduleResponse> schedules,
+    List<PrerequisiteExceptionResponse> prerequisiteExceptions) {
 
   public static CourseEnrollmentResponse from(
       final CourseEnrollment enrollment, final List<CourseEnrollmentScheduleResponse> schedules) {
-    return from(enrollment, schedules, List.of());
+    return from(enrollment, schedules, List.of(), List.of());
   }
 
   public static CourseEnrollmentResponse from(
       final CourseEnrollment enrollment,
       final List<CourseEnrollmentScheduleResponse> schedules,
       final List<CourseEnrollmentTeacherOptionResponse> teachers) {
+    return from(enrollment, schedules, teachers, List.of());
+  }
+
+  public static CourseEnrollmentResponse from(
+      final CourseEnrollment enrollment,
+      final List<CourseEnrollmentScheduleResponse> schedules,
+      final List<CourseEnrollmentTeacherOptionResponse> teachers,
+      final List<PrerequisiteExceptionResponse> prerequisiteExceptions) {
     final var course = enrollment.getCourse();
     final var metadata = CourseEnrollmentCourseMetadata.from(course);
     final var student = enrollment.getStudent();
@@ -103,6 +113,7 @@ public record CourseEnrollmentResponse(
         enrollment.getCompletedAt(),
         enrollment.getWithdrawnAt(),
         enrollment.getVersion(),
-        schedules);
+        schedules,
+        prerequisiteExceptions);
   }
 }
