@@ -22,6 +22,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          # The merge commit of a pull request and its base.
+          fetch-depth: 2
 
       - name: Set up analysis toolchains
         uses: actions/setup-java@v5
@@ -42,6 +45,17 @@ jobs:
 
       - name: Check code structure, nullness and compiler warnings
         run: ./gradlew --no-daemon --build-cache --continue codeStructureCheck staticAnalysis --profile
+
+      - name: Verify existing Flyway migrations are immutable
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          changed=$(git diff --name-only --diff-filter=MD HEAD^1 HEAD -- src/main/resources/db/migration/)
+          if [ -n "$changed" ]; then
+            echo "::error::Existing Flyway migrations must not be modified or deleted:"
+            echo "$changed"
+            exit 1
+          fi
 
       - name: Upload compiler diagnostics
         if: always()
