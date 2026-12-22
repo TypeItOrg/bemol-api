@@ -7,7 +7,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizati
 import ar.edu.utn.frvm.typeit.bemol_api.common.time.BusinessDateProvider;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EnrollmentApplicationStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.DetailedEnrollmentReportRepository;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.DetailedEnrollmentApplicationRow;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.DetailedEnrollmentCourseRow;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.DetailedEnrollmentReportResponse;
 import java.time.LocalDate;
@@ -72,7 +71,7 @@ public class GetDetailedEnrollmentReportUseCase {
     }
 
     final List<UUID> applicationIds =
-        applications.stream().map(DetailedEnrollmentApplicationRow::applicationId).toList();
+        applications.stream().map(app -> app.applicationId()).toList();
     final List<DetailedEnrollmentCourseRow> courses =
         reportRepository.findApplicationCourses(institutionId, applicationIds);
     final var rows = DetailedEnrollmentReportAssembler.assemble(applications, courses, reportDate);

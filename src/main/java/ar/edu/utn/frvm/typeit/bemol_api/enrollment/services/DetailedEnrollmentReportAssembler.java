@@ -23,18 +23,18 @@ final class DetailedEnrollmentReportAssembler {
 
   private static final Comparator<DetailedEnrollmentApplicationRow> APPLICATION_ORDER =
       Comparator.comparing(
-              DetailedEnrollmentApplicationRow::lastName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(DetailedEnrollmentApplicationRow::firstName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(DetailedEnrollmentApplicationRow::documentNumber)
-          .thenComparing(DetailedEnrollmentApplicationRow::applicationId);
+              (DetailedEnrollmentApplicationRow row) -> row.lastName(),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.firstName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.documentNumber())
+          .thenComparing(row -> row.applicationId());
 
   private static final Comparator<DetailedEnrollmentCourseRow> COURSE_ORDER =
       Comparator.comparing(
-              DetailedEnrollmentCourseRow::academicLevelOrder,
+              (DetailedEnrollmentCourseRow row) -> row.academicLevelOrder(),
               Comparator.nullsLast(Comparator.naturalOrder()))
-          .thenComparing(
-              DetailedEnrollmentCourseRow::academicSpaceName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(DetailedEnrollmentCourseRow::courseId);
+          .thenComparing(row -> row.academicSpaceName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.courseId());
 
   private DetailedEnrollmentReportAssembler() {}
 
@@ -70,8 +70,9 @@ final class DetailedEnrollmentReportAssembler {
     final List<DetailedEnrollmentSpaceResponse> spaces = new ArrayList<>(appCourses.size());
 
     for (final var course : appCourses) {
-      if (course.academicLevelName() != null && !course.academicLevelName().isBlank()) {
-        levels.add(course.academicLevelName());
+      final String levelName = course.academicLevelName();
+      if (levelName != null && !levelName.isBlank()) {
+        levels.add(levelName);
       }
       spaces.add(
           new DetailedEnrollmentSpaceResponse(

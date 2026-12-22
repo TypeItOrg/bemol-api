@@ -461,12 +461,12 @@ class DetailedEnrollmentReportPostgresIntegrationTest extends DatabaseMigrationT
       final EnrollmentApplication app,
       final @Nullable String preferredShift,
       final boolean allowsImageUse) {
-    persist(
-        ApplicantPreference.builder()
-            .enrollmentApplication(app)
-            .preferredShift(preferredShift)
-            .allowsImageUse(allowsImageUse)
-            .build());
+    final var builder =
+        ApplicantPreference.builder().enrollmentApplication(app).allowsImageUse(allowsImageUse);
+    if (preferredShift != null) {
+      builder.preferredShift(preferredShift);
+    }
+    persist(builder.build());
   }
 
   private void addCourse(
