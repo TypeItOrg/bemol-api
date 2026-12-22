@@ -23,24 +23,24 @@ final class InstrumentAvailabilityAggregator {
 
   private static final Comparator<InstrumentCourseClassRow> CLASS_ORDER =
       Comparator.comparing(
-              InstrumentCourseClassRow::trainingPathName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(InstrumentCourseClassRow::academicSpaceName, String.CASE_INSENSITIVE_ORDER)
+              (InstrumentCourseClassRow row) -> row.trainingPathName(),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.academicSpaceName(), String.CASE_INSENSITIVE_ORDER)
           .thenComparing(
-              InstrumentCourseClassRow::academicLevelOrder,
-              Comparator.nullsLast(Comparator.naturalOrder()))
-          .thenComparingInt(InstrumentCourseClassRow::classNumber)
-          .thenComparing(InstrumentCourseClassRow::courseClassId);
+              row -> row.academicLevelOrder(), Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparingInt(row -> row.classNumber())
+          .thenComparing(row -> row.courseClassId());
 
   private static final Comparator<InstrumentClassEnrollmentRow> STUDENT_ORDER =
       Comparator.comparing(
-              InstrumentClassEnrollmentRow::studentLastName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(
-              InstrumentClassEnrollmentRow::studentFirstName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(InstrumentClassEnrollmentRow::documentNumber)
-          .thenComparing(InstrumentClassEnrollmentRow::studentId);
+              (InstrumentClassEnrollmentRow row) -> row.studentLastName(),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.studentFirstName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.documentNumber())
+          .thenComparing(row -> row.studentId());
 
   private static final Comparator<InstrumentBucket> SUMMARY_ORDER =
-      Comparator.comparingInt(InstrumentBucket::uniqueStudentCount)
+      Comparator.comparingInt((InstrumentBucket bucket) -> bucket.uniqueStudentCount())
           .reversed()
           .thenComparing(bucket -> bucket.instrumentName, String.CASE_INSENSITIVE_ORDER)
           .thenComparing(bucket -> bucket.instrumentId);
@@ -83,7 +83,7 @@ final class InstrumentAvailabilityAggregator {
     }
 
     final var summaries =
-        buckets.values().stream().sorted(SUMMARY_ORDER).map(InstrumentBucket::toSummary).toList();
+        buckets.values().stream().sorted(SUMMARY_ORDER).map(bucket -> bucket.toSummary()).toList();
 
     return new SummaryResult(allUniqueStudents.size(), summaries);
   }
@@ -122,9 +122,10 @@ final class InstrumentAvailabilityAggregator {
 
       final var availability =
           availabilityByClassId.getOrDefault(item.courseClassId(), ClassAvailability.EMPTY);
-      if (availability.totalCapacity() != null) {
+      final Integer classTotal = availability.totalCapacity();
+      if (classTotal != null) {
         hasCapacity = true;
-        totalCapacity += availability.totalCapacity();
+        totalCapacity += classTotal;
       }
       occupiedCapacity += availability.occupiedCapacity();
 
@@ -168,9 +169,7 @@ final class InstrumentAvailabilityAggregator {
     for (final var row : rows.stream().sorted(STUDENT_ORDER).toList()) {
       byStudent.putIfAbsent(row.studentId(), row);
     }
-    return byStudent.values().stream()
-        .map(InstrumentClassEnrollmentRow::toStudentResponse)
-        .toList();
+    return byStudent.values().stream().map(row -> row.toStudentResponse()).toList();
   }
 
   record SummaryResult(
@@ -205,9 +204,10 @@ final class InstrumentAvailabilityAggregator {
         final Set<UUID> classStudents,
         final ClassAvailability availability) {
       if (classIds.add(item.courseClassId())) {
-        if (availability.totalCapacity() != null) {
+        final Integer classTotal = availability.totalCapacity();
+        if (classTotal != null) {
           hasCapacity = true;
-          totalCapacity += availability.totalCapacity();
+          totalCapacity += classTotal;
         }
         occupiedCapacity += availability.occupiedCapacity();
       }

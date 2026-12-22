@@ -10,7 +10,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.exceptions.ScopedResourceN
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.InstrumentAvailabilityReportRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentAvailabilityDetailResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentCourseClassRow;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -71,7 +70,7 @@ public class GetInstrumentAvailabilityDetailUseCase {
     }
 
     final List<UUID> classIds =
-        classes.stream().map(InstrumentCourseClassRow::courseClassId).distinct().toList();
+        classes.stream().map(item -> item.courseClassId()).distinct().toList();
     final var enrollments = reportRepository.findClassEnrollments(institutionId, classIds);
     final var availabilityByClass = scheduleLoader.loadByClassId(institutionId, classes);
     final var teachersByClass = loadTeachersByClass(classIds);

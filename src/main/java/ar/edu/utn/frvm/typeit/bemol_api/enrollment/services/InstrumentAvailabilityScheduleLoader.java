@@ -29,8 +29,8 @@ class InstrumentAvailabilityScheduleLoader {
   private static final Comparator<InstrumentAvailabilitySlotResponse> SLOT_ORDER =
       Comparator.comparingInt(
               (InstrumentAvailabilitySlotResponse slot) -> slot.dayOfWeek().ordinal())
-          .thenComparing(InstrumentAvailabilitySlotResponse::startTime)
-          .thenComparing(InstrumentAvailabilitySlotResponse::endTime);
+          .thenComparing(slot -> slot.startTime())
+          .thenComparing(slot -> slot.endTime());
 
   private final CourseClassDayRepository courseClassDays;
   private final CourseClassScheduleRepository courseClassSchedules;
@@ -54,9 +54,9 @@ class InstrumentAvailabilityScheduleLoader {
       return Map.of();
     }
 
-    final List<UUID> dayIds = days.stream().map(CourseClassDay::getId).toList();
+    final List<UUID> dayIds = days.stream().map(day -> day.getId()).toList();
     final List<CourseClassSchedule> schedules = courseClassSchedules.findByDay_IdIn(dayIds);
-    final List<UUID> scheduleIds = schedules.stream().map(CourseClassSchedule::getId).toList();
+    final List<UUID> scheduleIds = schedules.stream().map(schedule -> schedule.getId()).toList();
     final Map<UUID, List<CourseIndividualSlot>> slotsBySchedule =
         scheduleIds.isEmpty()
             ? Map.of()
@@ -68,10 +68,13 @@ class InstrumentAvailabilityScheduleLoader {
     final Map<UUID, ActiveSlotAssignmentRow> assignmentBySlotId = new HashMap<>();
     final Map<UUID, Integer> occupiedByScheduleId = new HashMap<>();
     for (final var assignment : activeAssignments) {
-      if (assignment.individualSlotId() != null) {
-        assignmentBySlotId.putIfAbsent(assignment.individualSlotId(), assignment);
+      final UUID slotId = assignment.individualSlotId();
+      if (slotId != null) {
+        assignmentBySlotId.putIfAbsent(slotId, assignment);
       }
-      occupiedByScheduleId.merge(assignment.scheduleId(), 1, Integer::sum);
+      occupiedByScheduleId.put(
+          assignment.scheduleId(),
+          occupiedByScheduleId.getOrDefault(assignment.scheduleId(), 0) + 1);
     }
 
     final Map<UUID, List<CourseClassDay>> daysByClass =
@@ -131,7 +134,7 @@ class InstrumentAvailabilityScheduleLoader {
                     occupied ? 1 : 0,
                     1,
                     occupied ? 0 : 1,
-                    occupied ? assigned.studentDisplayName() : null));
+                    assigned != null ? assigned.studentDisplayName() : null));
           }
         } else {
           final int occupiedCount = occupiedByScheduleId.getOrDefault(schedule.getId(), 0);

@@ -6,7 +6,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.InstrumentAvailabilityReportRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentAvailabilityReportResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentCourseClassRow;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,7 +54,7 @@ public class GetInstrumentAvailabilityReportUseCase {
             institutionId, academicYearId, trainingPathId, instrumentId, allPaths, paths);
 
     final Set<UUID> classIds =
-        classes.stream().map(InstrumentCourseClassRow::courseClassId).collect(Collectors.toSet());
+        classes.stream().map(item -> item.courseClassId()).collect(Collectors.toSet());
     final var enrollments =
         classIds.isEmpty()
             ? List
