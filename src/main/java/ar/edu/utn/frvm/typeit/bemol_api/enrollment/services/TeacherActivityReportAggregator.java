@@ -20,23 +20,25 @@ import java.util.UUID;
 final class TeacherActivityReportAggregator {
 
   private static final Comparator<TeacherAssignedClassRow> CLASS_ORDER =
-      Comparator.comparing(TeacherAssignedClassRow::trainingPathName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(TeacherAssignedClassRow::academicSpaceName, String.CASE_INSENSITIVE_ORDER)
+      Comparator.comparing(
+              (TeacherAssignedClassRow row) -> row.trainingPathName(),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.academicSpaceName(), String.CASE_INSENSITIVE_ORDER)
           .thenComparing(
-              TeacherAssignedClassRow::academicLevelOrder,
-              Comparator.nullsLast(Comparator.naturalOrder()))
-          .thenComparingInt(TeacherAssignedClassRow::classNumber)
-          .thenComparing(TeacherAssignedClassRow::courseClassId);
+              row -> row.academicLevelOrder(), Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparingInt(row -> row.classNumber())
+          .thenComparing(row -> row.courseClassId());
 
   private static final Comparator<TeacherClassEnrollmentRow> STUDENT_ORDER =
       Comparator.comparing(
-              TeacherClassEnrollmentRow::studentLastName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(TeacherClassEnrollmentRow::studentFirstName, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(TeacherClassEnrollmentRow::documentNumber)
-          .thenComparing(TeacherClassEnrollmentRow::studentId);
+              (TeacherClassEnrollmentRow row) -> row.studentLastName(),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.studentFirstName(), String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(row -> row.documentNumber())
+          .thenComparing(row -> row.studentId());
 
   private static final Comparator<TeacherBucket> SUMMARY_ORDER =
-      Comparator.comparingInt(TeacherBucket::uniqueStudentCount)
+      Comparator.comparingInt((TeacherBucket bucket) -> bucket.uniqueStudentCount())
           .reversed()
           .thenComparing(
               bucket -> bucket.representative.teacherLastName(), String.CASE_INSENSITIVE_ORDER)
@@ -63,7 +65,10 @@ final class TeacherActivityReportAggregator {
       bucket.add(assigned, studentsByClass.getOrDefault(assigned.courseClassId(), Set.of()));
     }
 
-    return buckets.values().stream().sorted(SUMMARY_ORDER).map(TeacherBucket::toSummary).toList();
+    return buckets.values().stream()
+        .sorted(SUMMARY_ORDER)
+        .map(bucket -> bucket.toSummary())
+        .toList();
   }
 
   static DetailResult buildDetail(
@@ -123,7 +128,7 @@ final class TeacherActivityReportAggregator {
     for (final var row : rows.stream().sorted(STUDENT_ORDER).toList()) {
       byStudent.putIfAbsent(row.studentId(), row);
     }
-    return byStudent.values().stream().map(TeacherClassEnrollmentRow::toStudentResponse).toList();
+    return byStudent.values().stream().map(row -> row.toStudentResponse()).toList();
   }
 
   record DetailResult(

@@ -14,7 +14,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizati
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.TeacherActivityReportRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherActivityDetailResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherActivityScheduleResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherAssignedClassRow;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.PersonRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,8 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetTeacherActivityDetailUseCase {
   private static final Comparator<TeacherActivityScheduleResponse> SCHEDULE_ORDER =
       Comparator.comparingInt((TeacherActivityScheduleResponse item) -> item.dayOfWeek().ordinal())
-          .thenComparing(TeacherActivityScheduleResponse::startTime)
-          .thenComparing(TeacherActivityScheduleResponse::endTime);
+          .thenComparing(item -> item.startTime())
+          .thenComparing(item -> item.endTime());
 
   private final AcademicYearRepository academicYears;
   private final PersonRepository people;
@@ -86,7 +85,7 @@ public class GetTeacherActivityDetailUseCase {
     }
 
     final List<UUID> classIds =
-        assignedClasses.stream().map(TeacherAssignedClassRow::courseClassId).distinct().toList();
+        assignedClasses.stream().map(row -> row.courseClassId()).distinct().toList();
 
     final var enrollments = reportRepository.findClassEnrollments(institutionId, classIds);
     final var schedulesByClass = loadSchedulesByClass(classIds);
@@ -114,7 +113,7 @@ public class GetTeacherActivityDetailUseCase {
       return Map.of();
     }
 
-    final List<UUID> dayIds = days.stream().map(CourseClassDay::getId).toList();
+    final List<UUID> dayIds = days.stream().map(day -> day.getId()).toList();
     final Map<UUID, List<CourseClassSchedule>> schedulesByDay =
         courseClassSchedules.findByDay_IdIn(dayIds).stream()
             .collect(Collectors.groupingBy(schedule -> schedule.getDay().getId()));

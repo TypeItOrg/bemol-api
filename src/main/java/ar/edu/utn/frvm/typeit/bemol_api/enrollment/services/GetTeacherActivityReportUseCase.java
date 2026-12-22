@@ -6,7 +6,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.TeacherActivityReportRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherActivityReportResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherAssignedClassRow;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -53,9 +52,7 @@ public class GetTeacherActivityReportUseCase {
     }
 
     final Set<UUID> classIds =
-        assignedClasses.stream()
-            .map(TeacherAssignedClassRow::courseClassId)
-            .collect(Collectors.toSet());
+        assignedClasses.stream().map(row -> row.courseClassId()).collect(Collectors.toSet());
     final var enrollments = reportRepository.findClassEnrollments(institutionId, classIds);
     final var teachers =
         TeacherActivityReportAggregator.summarizeTeachers(assignedClasses, enrollments);
