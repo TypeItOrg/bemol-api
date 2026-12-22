@@ -7,5 +7,5 @@ import java.util.List;
 public record InstitutionalAcademicReportResponse(
     AcademicCycleActivityResponse cycle,
     List<AcademicCycleActivityResponse> history,
-    List<AcademicReportCountResponse> teachers,
+    List<TeacherStudentCountResponse> teachers,
     List<AcademicReportCountResponse> approvedSpaces) {}

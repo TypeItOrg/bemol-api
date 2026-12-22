@@ -123,7 +123,9 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
         .containsExactly(tuple("Guitarra", 1L));
     assertThat(instruments())
         .containsExactly(
-            tuple("Guitarra", 1L, 2L), tuple("Piano", 0L, 1L), tuple("Violín", 1L, 1L));
+            tuple("Guitarra", InstrumentIcon.PIANO, 1L, 2L),
+            tuple("Piano", InstrumentIcon.PIANO, 0L, 1L),
+            tuple("Violín", InstrumentIcon.PIANO, 1L, 1L));
   }
 
   @Test
@@ -134,7 +136,10 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
 
     assertThat(result.cycle()).isEqualTo(new AcademicCycleActivityResponse(YEAR, 2, 2, 1, 1, 1, 1));
     assertThat(result.teachers()).extracting(item -> item.count()).containsExactly(2L);
-    assertThat(instruments()).containsExactly(tuple("Guitarra", 1L, 2L), tuple("Piano", 0L, 1L));
+    assertThat(instruments())
+        .containsExactly(
+            tuple("Guitarra", InstrumentIcon.PIANO, 1L, 2L),
+            tuple("Piano", InstrumentIcon.PIANO, 0L, 1L));
   }
 
   @Test
@@ -195,7 +200,12 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
   private List<Tuple> instruments() {
     return enrollments.countStudentsByInstrument(f.institutionId(), f.yearId()).stream()
         .map(
-            count -> tuple(count.instrumentName(), count.enrolledStudents(), count.totalStudents()))
+            count ->
+                tuple(
+                    count.instrumentName(),
+                    count.instrumentIcon(),
+                    count.enrolledStudents(),
+                    count.totalStudents()))
         .toList();
   }
 
@@ -255,7 +265,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                 order,
                 ApprovalMode.PROMOTION));
     final var instrument =
-        persist(Instrument.create(institution, name, null, InstrumentIcon.MUSIC));
+        persist(Instrument.create(institution, name, null, InstrumentIcon.PIANO));
     final var course = persist(Course.create(institution, placement, year, instrument));
     final var courseClass = persist(CourseClass.create(institution, course, 1));
     persist(CourseClassTeacher.create(institution, courseClass, teacher));

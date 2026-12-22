@@ -3,6 +3,7 @@ package ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CourseEnrollment;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicCycleActivityResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicReportCountResponse;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherStudentCountResponse;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -43,8 +44,8 @@ public interface InstitutionalAcademicReportRepository extends Repository<Course
 
   @Query(
       """
-      SELECT new ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicReportCountResponse(
-        person.id, CONCAT(person.firstName, ' ', person.lastName), COUNT(DISTINCT enrollment.student.id))
+      SELECT new ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.TeacherStudentCountResponse(
+        person.id, person.firstName, person.lastName, COUNT(DISTINCT enrollment.student.id))
       FROM CourseEnrollment enrollment
       JOIN enrollment.course course
       JOIN CourseClassTeacher assignment
@@ -57,7 +58,7 @@ public interface InstitutionalAcademicReportRepository extends Repository<Course
           GROUP BY person.id, person.firstName, person.lastName
           ORDER BY COUNT(DISTINCT enrollment.student.id) DESC, person.lastName, person.firstName, person.id
           """)
-  List<AcademicReportCountResponse> countStudentsByTeacher(
+  List<TeacherStudentCountResponse> countStudentsByTeacher(
       UUID institutionId, UUID academicYearId, boolean allPaths, Set<UUID> paths);
 
   @Query(

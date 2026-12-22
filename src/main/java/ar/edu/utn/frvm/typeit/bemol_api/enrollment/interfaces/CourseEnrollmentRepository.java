@@ -90,7 +90,7 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
   @Query(
       """
       SELECT new ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentEnrollmentCountResponse(
-        instrument.id, instrument.name,
+        instrument.id, instrument.name, instrument.icon,
         COUNT(DISTINCT CASE WHEN enrollment.status = ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus.ENROLLED THEN enrollment.student.id END),
         COUNT(DISTINCT enrollment.student.id))
       FROM Course course
@@ -101,7 +101,7 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
         AND course.deletedAt IS NULL
       """
           + INSTITUTIONAL_READ_SCOPE
-          + " GROUP BY instrument.id, instrument.name ORDER BY instrument.name, instrument.id")
+          + " GROUP BY instrument.id, instrument.name, instrument.icon ORDER BY instrument.name, instrument.id")
   List<InstrumentEnrollmentCountResponse> countStudentsByInstrument(
       @Param("institutionId") UUID institutionId, @Param("academicYearId") UUID academicYearId);
 
