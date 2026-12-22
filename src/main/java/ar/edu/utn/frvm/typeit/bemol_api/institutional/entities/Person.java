@@ -18,10 +18,13 @@ import ar.edu.utn.frvm.typeit.bemol_api.common.persistence.Auditable;
 import ar.edu.utn.frvm.typeit.bemol_api.common.persistence.GeneratedUUIDv7;
 import ar.edu.utn.frvm.typeit.bemol_api.common.validation.MinimumAge;
 import ar.edu.utn.frvm.typeit.bemol_api.common.validation.ValidationMessages;
+import ar.edu.utn.frvm.typeit.bemol_api.institutional.enums.PersonSex;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.exceptions.InstitutionMessages;
 import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
@@ -43,6 +46,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @DynamicUpdate
@@ -125,6 +129,10 @@ public class Person extends Auditable implements AuditSubject {
   @MinimumAge(MINIMUM_AGE)
   private LocalDate birthDate;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "sex", length = 20)
+  private @Nullable PersonSex sex;
+
   @NotBlank(message = ValidationMessages.PHONE_REQUIRED)
   @Size(max = 30, message = ValidationMessages.PHONE_MAX_LENGTH)
   @Column(name = "phone_number", nullable = false, length = 30)
@@ -155,6 +163,10 @@ public class Person extends Auditable implements AuditSubject {
     this.birthDate = birthDate;
     this.birthCity = birthCity;
     this.nationalityCountry = nationalityCountry;
+  }
+
+  public void updateSex(final @Nullable PersonSex sex) {
+    this.sex = sex;
   }
 
   public void updateContact(final String email, final String phoneNumber) {
@@ -192,6 +204,7 @@ public class Person extends Auditable implements AuditSubject {
         .expose("firstName", "Nombre", firstName)
         .expose("lastName", "Apellido", lastName)
         .compare("birthDate", "Fecha de nacimiento", birthDate)
+        .compare("sex", "Sexo", sex == null ? null : sex.name())
         .expose("phoneNumber", "Teléfono", phoneNumber)
         .compare("email", "Correo electrónico", email);
   }
