@@ -41,14 +41,13 @@ final class StudentDemographicReportAggregator {
 
     for (final var row : rows) {
       uniqueStudents.merge(
-          row.studentId(), row, StudentDemographicReportAggregator::preferWithEducation);
+          row.studentId(), row, (current, candidate) -> preferWithEducation(current, candidate));
+      final String rawLevelName = row.academicLevelName();
       final String levelKey =
-          row.academicLevelName() == null || row.academicLevelName().isBlank()
-              ? NOT_INFORMED_KEY
-              : row.academicLevelName().trim();
+          rawLevelName == null || rawLevelName.isBlank() ? NOT_INFORMED_KEY : rawLevelName.trim();
       final String levelLabel = NOT_INFORMED_KEY.equals(levelKey) ? NOT_INFORMED_LABEL : levelKey;
-      final int order =
-          row.academicLevelOrder() == null ? Integer.MAX_VALUE : row.academicLevelOrder();
+      final Integer rawLevelOrder = row.academicLevelOrder();
+      final int order = rawLevelOrder == null ? Integer.MAX_VALUE : rawLevelOrder;
       byLevel
           .computeIfAbsent(levelKey, ignored -> new LevelGroup(levelKey, levelLabel, order))
           .studentIds()
@@ -73,15 +72,16 @@ final class StudentDemographicReportAggregator {
     int secondaryCompletedCount = 0;
 
     for (final var student : uniqueStudents.values()) {
-      final String sexKey = student.sex() == null ? NOT_INFORMED_KEY : student.sex().name();
-      sexCounts.merge(sexKey, 1, Integer::sum);
-      if (student.sex() == PersonSex.MALE) {
+      final PersonSex sex = student.sex();
+      final String sexKey = sex == null ? NOT_INFORMED_KEY : sex.name();
+      increment(sexCounts, sexKey);
+      if (sex == PersonSex.MALE) {
         maleCount++;
       }
 
       final String nationality =
           StudentDemographicClassifier.normalizeLabel(student.nationalityName());
-      nationalityCounts.merge(nationality, 1, Integer::sum);
+      increment(nationalityCounts, nationality);
       if (StudentDemographicClassifier.isArgentinian(nationality)) {
         argentinianCount++;
       }
@@ -89,21 +89,21 @@ final class StudentDemographicReportAggregator {
       final var secondary =
           StudentDemographicClassifier.resolveSecondary(
               student, fallbackByPerson.get(student.personId()));
-      secondaryCounts.merge(secondary.label(), 1, Integer::sum);
+      increment(secondaryCounts, secondary.label());
       if (secondary.completed()) {
         secondaryCompletedCount++;
       }
 
       final String ageKey =
           StudentDemographicClassifier.resolveAgeBucket(student.birthDate(), referenceDate);
-      ageCounts.merge(ageKey, 1, Integer::sum);
+      increment(ageCounts, ageKey);
     }
 
     final var levelItems =
         byLevel.values().stream()
             .sorted(
-                Comparator.comparingInt(LevelGroup::order)
-                    .thenComparing(LevelGroup::label, String.CASE_INSENSITIVE_ORDER))
+                Comparator.comparingInt((LevelGroup g) -> g.order())
+                    .thenComparing(g -> g.label(), String.CASE_INSENSITIVE_ORDER))
             .map(g -> new DemographicCountItemResponse(g.key(), g.label(), g.studentIds().size()))
             .toList();
 
@@ -153,6 +153,10 @@ final class StudentDemographicReportAggregator {
     return current;
   }
 
+  private static void increment(final Map<String, Integer> counts, final String key) {
+    counts.put(key, counts.getOrDefault(key, 0) + 1);
+  }
+
   private static List<DemographicCountItemResponse> sortDynamicCounts(
       final Map<String, Integer> counts) {
     return counts.entrySet().stream()
@@ -162,7 +166,7 @@ final class StudentDemographicReportAggregator {
                 .thenComparing(
                     Comparator.comparingInt((Map.Entry<String, Integer> e) -> e.getValue())
                         .reversed())
-                .thenComparing(Map.Entry::getKey, String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(e -> e.getKey(), String.CASE_INSENSITIVE_ORDER))
         .map(
             e ->
                 new DemographicCountItemResponse(

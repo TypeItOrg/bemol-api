@@ -8,7 +8,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.common.time.BusinessDateProvider;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.StudentDemographicReportRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.DemographicHighlightsResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.PersonEducationFallbackRow;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.StudentDemographicEnrollmentRow;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.StudentDemographicReportResponse;
 import java.time.LocalDate;
 import java.util.List;
@@ -69,7 +68,7 @@ public class GetStudentDemographicReportUseCase {
     final Set<UUID> personIdsNeedingFallback =
         rows.stream()
             .filter(r -> r.appEducationLevel() == null && r.appSecondaryCompleted() == null)
-            .map(StudentDemographicEnrollmentRow::personId)
+            .map(r -> r.personId())
             .collect(Collectors.toSet());
     final List<PersonEducationFallbackRow> fallbackEducation =
         personIdsNeedingFallback.isEmpty()

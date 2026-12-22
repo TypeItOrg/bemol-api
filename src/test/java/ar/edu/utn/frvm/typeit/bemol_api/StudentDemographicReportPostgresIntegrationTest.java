@@ -321,10 +321,22 @@ class StudentDemographicReportPostgresIntegrationTest extends DatabaseMigrationT
       final @Nullable LocalDate birthDate,
       final @Nullable PersonSex sex,
       final Country nationality) {
-    final var person = InstitutionalTestData.person(institution, dni);
-    person.updateIdentity("Nombre", "Apellido", birthDate, person.getBirthCity(), nationality);
-    person.updateSex(sex);
-    return persist(person);
+    final var builder =
+        Person.builder()
+            .institution(institution)
+            .firstName("Nombre")
+            .lastName("Apellido")
+            .documentNumber(dni)
+            .email(dni + "@example.com")
+            .phoneNumber("03534100000")
+            .nationalityCountry(nationality);
+    if (birthDate != null) {
+      builder.birthDate(birthDate);
+    }
+    if (sex != null) {
+      builder.sex(sex);
+    }
+    return persist(builder.build());
   }
 
   private Student student(final Institution institution, final Person person, final String dni) {
