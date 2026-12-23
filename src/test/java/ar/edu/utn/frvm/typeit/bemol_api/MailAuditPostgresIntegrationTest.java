@@ -203,7 +203,7 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
       assertThat(filtered.at("/items/0/details/mailType").asString()).isEqualTo(type.getLabel());
     }
     assertThat(admin(get(BASE + "/actions").param("module", "EMAILS")).get("totalItems").asInt())
-        .isEqualTo(2);
+        .isEqualTo(3);
     final var detail = admin(get(BASE + "/" + list.at("/items/0/id").asString()));
     assertThat(detail.get("requestId").asString()).isEqualTo(requestId);
     assertThat(detail.get("actorId").isNull()).isFalse();

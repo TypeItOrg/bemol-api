@@ -45,6 +45,10 @@ class AuditOperationsTest {
             () ->
                 operations.validate(AuditView.platform(AuditFeed.EMAIL), "EMAIL_FAILED", "EMAILS"))
         .doesNotThrowAnyException();
+    assertThatThrownBy(
+            () ->
+                operations.validate(AuditView.institution(AuditFeed.EMAIL), "EMAIL_BLOCKED", null))
+        .isInstanceOf(AuditValidationException.class);
     assertThatThrownBy(() -> operations.validate(PLATFORM_ACTIVITY, "EMAIL_FAILED", null))
         .isInstanceOf(AuditValidationException.class);
     assertThatThrownBy(() -> operations.validate(PLATFORM_ACTIVITY, "UNKNOWN", null))

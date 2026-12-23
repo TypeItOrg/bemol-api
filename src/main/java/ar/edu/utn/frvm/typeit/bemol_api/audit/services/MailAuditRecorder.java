@@ -7,6 +7,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.audit.interfaces.AuditEventRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailAuditAction;
 import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailAuditContext;
 import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailType;
+import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailVisitor;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.InstitutionRepository;
 import java.time.Clock;
@@ -33,12 +34,28 @@ public class MailAuditRecorder {
       final MailType type,
       final String recipient,
       final AuditOperation outcome) {
-    final @Nullable Institution institution = resolveInstitution(context);
+    save(context, outcome, mailDetails(context, type, recipient));
+  }
+
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void recordBlocked(
+      final MailAuditContext context,
+      final MailType type,
+      final String recipient,
+      final String reason) {
     final Map<String, Object> details = mailDetails(context, type, recipient);
+    details.put("blockReason", reason);
 
-    final AuditEvent event = mailEvent(context, outcome, institution, details);
+    save(context, MailAuditAction.EMAIL_BLOCKED, details);
+  }
 
-    events.save(event);
+  private void save(
+      final MailAuditContext context,
+      final AuditOperation outcome,
+      final Map<String, Object> details) {
+    final @Nullable Institution institution = resolveInstitution(context);
+
+    events.save(mailEvent(context, outcome, institution, details));
   }
 
   private @Nullable Institution resolveInstitution(final MailAuditContext context) {
@@ -56,7 +73,18 @@ public class MailAuditRecorder {
     if (context.invitationId() != null) {
       details.put("invitationId", context.invitationId().toString());
     }
+    if (context.visitor() != null) {
+      putVisitor(details, context.visitor());
+    }
     return details;
+  }
+
+  private static void putVisitor(final Map<String, Object> details, final MailVisitor visitor) {
+    details.put("visitorEmail", visitor.email());
+    details.put("ip", visitor.ip());
+    if (visitor.userAgent() != null) {
+      details.put("userAgent", visitor.userAgent());
+    }
   }
 
   private AuditEvent mailEvent(

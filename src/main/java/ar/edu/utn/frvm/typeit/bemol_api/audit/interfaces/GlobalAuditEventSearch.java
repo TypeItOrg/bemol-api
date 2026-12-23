@@ -26,6 +26,8 @@ public final class GlobalAuditEventSearch {
           List.of("entityName"),
           List.of("recipient"),
           List.of("mailType"),
+          List.of("visitorEmail"),
+          List.of("ip"),
           List.of("before", "name"),
           List.of("after", "name"));
 

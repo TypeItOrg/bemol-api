@@ -39,6 +39,7 @@ Los snapshots son listas explícitas de campos: no se guardan contraseñas, hash
 | Alumno | Alta derivada de la admisión/cursada; sin CRUD independiente | Cubrir junto al flujo de admisión/cursada | Cubierto por admisión/cursada; C3 + regresión `EnrollmentResolutionPostgresIntegrationTest` (creación/preservación de alumno) |
 | Passkeys | Registrar, renombrar, revocar | Ampliar sin material criptográfico | Registro, cambio de nombre y revocación conectados; C4 (identidad, privacidad, no-op y constraint real) |
 | Correo | Resultado SMTP aceptado/fallido de los tres flujos | Existente, vista Correos | Conservado en Correos; regresión `MailAuditPostgresIntegrationTest` |
+| Contacto desde la landing | Envío aceptado, fallido o bloqueado, con el correo, la dirección IP y el navegador del visitante | Existente, vista Correos | Solo para la administración de plataforma. Se audita hasta el intento 20 por conexión y día; regresión `ContactRequestPostgresIntegrationTest` |
 
 ## Entidades sin escritura gestionable independiente
 

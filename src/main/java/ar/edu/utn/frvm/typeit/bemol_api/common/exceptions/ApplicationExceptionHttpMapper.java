@@ -67,6 +67,7 @@ public class ApplicationExceptionHttpMapper {
       case NOT_FOUND -> HttpStatus.NOT_FOUND;
       case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
       case CONFLICT -> HttpStatus.CONFLICT;
+      case RATE_LIMIT -> HttpStatus.TOO_MANY_REQUESTS;
     };
   }
 

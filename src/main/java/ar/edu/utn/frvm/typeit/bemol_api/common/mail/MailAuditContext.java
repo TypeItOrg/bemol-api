@@ -17,7 +17,8 @@ public record MailAuditContext(
     @Nullable UUID actorPersonId,
     @Nullable UUID actorPlatformAccountId,
     @Nullable String requestId,
-    @Nullable UUID invitationId) {
+    @Nullable UUID invitationId,
+    @Nullable MailVisitor visitor) {
   public MailAuditContext(
       final UUID institutionId,
       final UUID personId,
@@ -26,12 +27,38 @@ public record MailAuditContext(
       final @Nullable UUID actorPlatformAccountId,
       final @Nullable String requestId) {
     this(
-        institutionId, personId, actorKind, actorPersonId, actorPlatformAccountId, requestId, null);
+        institutionId,
+        personId,
+        actorKind,
+        actorPersonId,
+        actorPlatformAccountId,
+        requestId,
+        null,
+        null);
   }
 
   public MailAuditContext forInvitation(final UUID id) {
     return new MailAuditContext(
-        institutionId, personId, actorKind, actorPersonId, actorPlatformAccountId, requestId, id);
+        institutionId,
+        personId,
+        actorKind,
+        actorPersonId,
+        actorPlatformAccountId,
+        requestId,
+        id,
+        visitor);
+  }
+
+  public static MailAuditContext forVisitor(final MailVisitor visitor) {
+    return new MailAuditContext(
+        null,
+        null,
+        AuditActorKind.ANONYMOUS,
+        null,
+        null,
+        MDC.get(RequestLoggingFilter.MDC_REQUEST_ID_KEY),
+        null,
+        visitor);
   }
 
   public static MailAuditContext forPlatformAccount(final UUID accountId) {
@@ -42,6 +69,7 @@ public record MailAuditContext(
         null,
         accountId,
         MDC.get(RequestLoggingFilter.MDC_REQUEST_ID_KEY),
+        null,
         null);
   }
 

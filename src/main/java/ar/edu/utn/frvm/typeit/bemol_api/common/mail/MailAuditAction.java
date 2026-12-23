@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 
 public enum MailAuditAction implements AuditOperation {
   EMAIL_SENT("Correo enviado"),
-  EMAIL_FAILED("Envío de correo fallido");
+  EMAIL_FAILED("Envío de correo fallido"),
+  EMAIL_BLOCKED("Envío de correo bloqueado");
 
   public static final AuditResource AUDIT_TYPE = new AuditResource("EMAIL", "Correo");
   private static final AuditModuleDefinition MODULE =
@@ -35,6 +36,11 @@ public enum MailAuditAction implements AuditOperation {
   @Override
   public AuditFeed feed() {
     return AuditFeed.EMAIL;
+  }
+
+  @Override
+  public boolean platformOnly() {
+    return this == EMAIL_BLOCKED;
   }
 
   @Component

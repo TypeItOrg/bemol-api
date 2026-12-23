@@ -6,5 +6,6 @@ public enum ErrorCategory {
   AUTHORIZATION,
   NOT_FOUND,
   UNAVAILABLE,
-  CONFLICT
+  CONFLICT,
+  RATE_LIMIT
 }
