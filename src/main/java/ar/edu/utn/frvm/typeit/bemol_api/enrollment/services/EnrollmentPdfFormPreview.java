@@ -24,6 +24,11 @@ final class EnrollmentPdfFormPreview {
       final EnrollmentPdfSettingsResponse settings,
       final Instant now) {
     final var date = LocalDate.ofInstant(now, ZoneOffset.UTC);
+    final var mediaConsent =
+        definition.sections().stream()
+            .anyMatch(
+                section -> section.nativeBlock() == EnrollmentFormNativeBlock.MEDIA_CONSENT_V1);
+    final var reenrolling = new Field("Reinscripción", "No");
     final var nativeSections =
         Map.of(
             EnrollmentFormNativeBlock.PERSONAL_DATA,
@@ -56,11 +61,15 @@ final class EnrollmentPdfFormPreview {
             EnrollmentFormNativeBlock.PREFERENCES,
                 new Section(
                     "Preferencias",
-                    List.of(
-                        new Field("Reinscripción", "No"),
-                        new Field("Autoriza el uso de imágenes", "No"))),
+                    mediaConsent
+                        ? List.of(reenrolling)
+                        : List.of(reenrolling, new Field("Autoriza el uso de imágenes", "No"))),
             EnrollmentFormNativeBlock.PREFERRED_SHIFT,
-                new Section("Turno preferido", List.of(new Field("Turno preferido", "Mañana"))));
+                new Section("Turno preferido", List.of(new Field("Turno preferido", "Mañana"))),
+            EnrollmentFormNativeBlock.MEDIA_CONSENT_V1,
+                new Section(
+                    "Autorización de imagen y voz",
+                    List.of(new Field("Registro y difusión de fotografías, videos y voz", "No"))));
     final var answers = new HashMap<String, Object>();
     for (final var section : definition.sections()) {
       for (final var question : section.questions()) {

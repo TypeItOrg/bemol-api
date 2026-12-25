@@ -119,7 +119,19 @@ final class EnrollmentPdfNativeSections {
       if (preference.isReenrolling() || preference.getPreviousTeacher() != null) {
         fields.add(field("Docente anterior", preference.getPreviousTeacher()));
       }
-      fields.add(field("Autoriza el uso de imágenes", answer(preference.isAllowsImageUse())));
+      if (application.getFormState().hasBlock(EnrollmentFormNativeBlock.MEDIA_CONSENT_V1)) {
+        final var consent = preference.getMediaConsent();
+        sections.put(
+            EnrollmentFormNativeBlock.MEDIA_CONSENT_V1,
+            new Section(
+                "Autorización de imagen y voz",
+                List.of(
+                    field(
+                        "Registro y difusión de fotografías, videos y voz",
+                        consent == null ? "No informado" : answer(consent)))));
+      } else {
+        fields.add(field("Autoriza el uso de imágenes", answer(preference.isAllowsImageUse())));
+      }
       sections.put(
           EnrollmentFormNativeBlock.PREFERENCES,
           new Section("Preferencias y autorizaciones", List.copyOf(fields)));

@@ -1,13 +1,15 @@
 package ar.edu.utn.frvm.typeit.bemol_api.enrollment.services;
 
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Course;
+import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.CourseClass;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.AcademicSpaceFormat;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.CourseClassDayRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.CourseClassRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.CourseClassScheduleRepository;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CourseIndividualSlot;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseEnrollmentScheduleRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseIndividualSlotRepository;
-import java.util.HashSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,75 +35,101 @@ public class CourseCapacityService {
   }
 
   public Set<UUID> findCoursesWithCapacity(final UUID institutionId, final List<Course> courses) {
-    final var activeCourses =
-        courses.stream().filter(mappedCourse -> mappedCourse.isActive()).toList();
-    if (activeCourses.isEmpty()) {
+    final var activeCourseIds =
+        courses.stream().filter(Course::isActive).map(Course::getId).toList();
+    if (activeCourseIds.isEmpty()) {
       return Set.of();
     }
 
-    final var groupCourseIds =
-        activeCourses.stream()
-            .filter(course -> course.getAcademicSpace().getFormat() == AcademicSpaceFormat.GRUPAL)
-            .map(mappedCourse -> mappedCourse.getId())
-            .collect(Collectors.toSet());
     final var classes =
-        courseClassRepository.findByInstitution_IdAndCourse_IdIn(
-            institutionId,
-            activeCourses.stream().map(mappedCourse -> mappedCourse.getId()).toList());
-    final var classIds = classes.stream().map(value -> value.getId()).toList();
-    final var days = courseClassDayRepository.findByCourseClass_IdIn(classIds);
-    final var dayIds =
-        days.stream().map(mappedCourseClassDay -> mappedCourseClassDay.getId()).toList();
-    if (dayIds.isEmpty()) {
-      return Set.of();
+        courseClassRepository.findByInstitution_IdAndCourse_IdIn(institutionId, activeCourseIds);
+    final var capacity = readClassCapacity(institutionId, classes);
+
+    return classes.stream()
+        .filter(
+            courseClass ->
+                capacity.getOrDefault(courseClass.getId(), List.of()).stream()
+                    .anyMatch(CourseClassDayCapacity::hasCapacity))
+        .map(courseClass -> courseClass.getCourse().getId())
+        .collect(Collectors.toSet());
+  }
+
+  Map<UUID, List<CourseClassDayCapacity>> readClassCapacity(
+      final UUID institutionId, final List<CourseClass> classes) {
+    if (classes.isEmpty()) {
+      return Map.of();
     }
+
+    final var classIds = classes.stream().map(CourseClass::getId).toList();
+    final var days = courseClassDayRepository.findByCourseClass_IdIn(classIds);
+    if (days.isEmpty()) {
+      return Map.of();
+    }
+
+    final var dayIds = days.stream().map(day -> day.getId()).toList();
     final var schedules = courseClassScheduleRepository.findByDay_IdIn(dayIds);
+    final var schedulesByDay =
+        schedules.stream().collect(Collectors.groupingBy(schedule -> schedule.getDay().getId()));
     final var activeAssignments =
         enrollmentScheduleRepository.findActiveByDays(institutionId, dayIds);
-    final Map<UUID, Long> occupiedByDay =
+    final var occupiedByDay =
         activeAssignments.stream()
             .collect(
                 Collectors.groupingBy(
-                    value -> value.getSchedule().getDay().getId(), Collectors.counting()));
+                    assignment -> assignment.getSchedule().getDay().getId(),
+                    Collectors.summingInt(assignment -> 1)));
     final var occupiedSlotIds =
         activeAssignments.stream()
-            .filter(value -> value.getIndividualSlot() != null)
-            .map(value -> value.getIndividualSlot().getId())
+            .filter(assignment -> assignment.getIndividualSlot() != null)
+            .map(assignment -> assignment.getIndividualSlot().getId())
+            .collect(Collectors.toSet());
+    final var individualClasses =
+        classes.stream()
+            .filter(
+                courseClass ->
+                    courseClass.getCourse().getAcademicSpace().getFormat()
+                        == AcademicSpaceFormat.INDIVIDUAL)
+            .map(CourseClass::getId)
             .collect(Collectors.toSet());
     final var individualScheduleIds =
         schedules.stream()
             .filter(
-                schedule ->
-                    !groupCourseIds.contains(
-                        schedule.getDay().getCourseClass().getCourse().getId()))
+                schedule -> individualClasses.contains(schedule.getDay().getCourseClass().getId()))
             .map(schedule -> schedule.getId())
             .toList();
-    final var availableScheduleIds =
+    final var slotsBySchedule =
         individualScheduleIds.isEmpty()
-            ? Set.<UUID>of()
+            ? Map.<UUID, List<CourseIndividualSlot>>of()
             : slotRepository.findBySchedule_IdIn(individualScheduleIds).stream()
-                .filter(slot -> !occupiedSlotIds.contains(slot.getId()))
-                .map(slot -> slot.getSchedule().getId())
-                .collect(Collectors.toSet());
-    final var schedulesByDay =
-        schedules.stream().collect(Collectors.groupingBy(value -> value.getDay().getId()));
+                .collect(Collectors.groupingBy(slot -> slot.getSchedule().getId()));
 
-    final Set<UUID> coursesWithCapacity = new HashSet<>();
-    for (final var day : days) {
-      final var daySchedules = schedulesByDay.getOrDefault(day.getId(), List.of());
-      if (daySchedules.isEmpty()
-          || (day.getCapacity() != null
-              && occupiedByDay.getOrDefault(day.getId(), 0L) >= day.getCapacity())) {
-        continue;
-      }
-      final var courseId = day.getCourseClass().getCourse().getId();
-      if (groupCourseIds.contains(courseId)
-          || daySchedules.stream()
-              .anyMatch(schedule -> availableScheduleIds.contains(schedule.getId()))) {
-        coursesWithCapacity.add(courseId);
-      }
-    }
-
-    return coursesWithCapacity;
+    return days.stream()
+        .sorted(Comparator.comparing(day -> day.getDayOfWeek()))
+        .map(
+            day -> {
+              final var ranges =
+                  schedulesByDay.getOrDefault(day.getId(), List.of()).stream()
+                      .sorted(Comparator.comparing(range -> range.getStartTime()))
+                      .map(
+                          range -> {
+                            final var slots =
+                                slotsBySchedule.getOrDefault(range.getId(), List.of()).stream()
+                                    .sorted(
+                                        Comparator.comparing(CourseIndividualSlot::getStartTime))
+                                    .map(
+                                        slot ->
+                                            new CourseClassDayCapacity.Slot(
+                                                slot, occupiedSlotIds.contains(slot.getId())))
+                                    .toList();
+                            return new CourseClassDayCapacity.Schedule(range, slots);
+                          })
+                      .toList();
+              return new CourseClassDayCapacity(
+                  day,
+                  individualClasses.contains(day.getCourseClass().getId()),
+                  occupiedByDay.getOrDefault(day.getId(), 0),
+                  ranges);
+            })
+        .collect(Collectors.groupingBy(capacity -> capacity.day().getCourseClass().getId()));
   }
 }

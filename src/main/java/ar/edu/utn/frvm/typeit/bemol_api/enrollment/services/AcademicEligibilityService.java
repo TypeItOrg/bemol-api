@@ -4,10 +4,10 @@ import static java.util.Objects.requireNonNull;
 
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Course;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Prerequisite;
-import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.RequiredCondition;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.RequirementStage;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.PrerequisiteRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.AcademicEnrollmentStatus;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.AcademicEvidence;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentMessages;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentValidationException;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseEnrollmentRepository;
@@ -84,11 +84,8 @@ public class AcademicEligibilityService {
                         statuses.stream()
                             .anyMatch(
                                 status ->
-                                    status == AcademicEnrollmentStatus.PASSED
-                                        || status == AcademicEnrollmentStatus.PROMOTED
-                                        || requirement.getRequiredCondition()
-                                                == RequiredCondition.REGULAR
-                                            && status == AcademicEnrollmentStatus.REGULARIZED);
+                                    AcademicEvidence.satisfies(
+                                        status, requirement.getRequiredCondition()));
                     return new AcademicRequirementResponse(
                         requirement.getId(),
                         requirement.getRequiredStudyPlanSpace().getId(),
@@ -115,6 +112,30 @@ public class AcademicEligibilityService {
       final UUID institutionId, final UUID personId, final Course course) {
     return requireNonNull(
         evaluateCourses(institutionId, personId, List.of(course)).get(course.getId()));
+  }
+
+  static boolean isCovered(
+      final AcademicEligibilityResponse current, final List<AcademicRequirementResponse> approved) {
+    return current.requirements().stream()
+        .allMatch(
+            requirement ->
+                requirement.satisfied()
+                    || approved.stream()
+                        .anyMatch(
+                            allowed ->
+                                allowed.prerequisiteId().equals(requirement.prerequisiteId())
+                                    && allowed
+                                        .studyPlanSpaceId()
+                                        .equals(requirement.studyPlanSpaceId())
+                                    && allowed.requiredCondition()
+                                        == requirement.requiredCondition()));
+  }
+
+  static void requireCovered(
+      final AcademicEligibilityResponse current, final List<AcademicRequirementResponse> approved) {
+    if (!isCovered(current, approved)) {
+      throw new EnrollmentValidationException(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

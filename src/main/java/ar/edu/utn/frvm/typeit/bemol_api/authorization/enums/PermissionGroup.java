@@ -13,6 +13,7 @@ public enum PermissionGroup {
   GRADES("Calificaciones", "Carga y gestión de calificaciones académicas."),
   ACADEMIC("Académico", "Configuración de la estructura curricular institucional."),
   ENROLLMENT("Inscripciones", "Gestión de solicitudes de inscripción."),
+  REPORTS("Reportes", "Consulta y exportación de reportes académicos institucionales."),
   ACTIVITY("Actividad", "Consulta de auditoría y envíos de correos de la institución."),
   INSTITUTION("Institución", "Gestión y visualización de datos de la institución.");
 

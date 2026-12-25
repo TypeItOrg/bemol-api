@@ -9,6 +9,7 @@ import static ar.edu.utn.frvm.typeit.bemol_api.common.validation.PersonFieldCons
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
 import ar.edu.utn.frvm.typeit.bemol_api.common.validation.MinimumAge;
 import ar.edu.utn.frvm.typeit.bemol_api.common.validation.ValidationMessages;
+import ar.edu.utn.frvm.typeit.bemol_api.institutional.enums.RecordedSex;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -46,4 +47,26 @@ public record CreatePersonRequest(
     @NotNull(message = ValidationMessages.BIRTH_DATE_REQUIRED) @MinimumAge(MINIMUM_AGE)
         LocalDate birthDate,
     @Nullable SystemRoleCode initialRole,
-    @NotNull(message = ValidationMessages.NATIONALITY_REQUIRED) UUID nationalityCountryId) {}
+    @NotNull(message = ValidationMessages.NATIONALITY_REQUIRED) UUID nationalityCountryId,
+    @Nullable RecordedSex recordedSex) {
+  public CreatePersonRequest(
+      final String firstName,
+      final String lastName,
+      final String documentNumber,
+      final String email,
+      final String phoneNumber,
+      final LocalDate birthDate,
+      final @Nullable SystemRoleCode initialRole,
+      final UUID nationalityCountryId) {
+    this(
+        firstName,
+        lastName,
+        documentNumber,
+        email,
+        phoneNumber,
+        birthDate,
+        initialRole,
+        nationalityCountryId,
+        null);
+  }
+}

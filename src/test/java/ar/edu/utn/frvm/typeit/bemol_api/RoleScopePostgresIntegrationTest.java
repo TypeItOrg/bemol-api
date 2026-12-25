@@ -25,6 +25,8 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AuthorizationCach
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.CachedAuthoritySnapshotResolver;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionRoleManagementService;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ReplacePersonRolesUseCase;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.RevokePersonRoleUseCase;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CourseEnrollment;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentSource;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.CourseEnrollmentService;
@@ -65,6 +67,8 @@ class RoleScopePostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired AuthorizationCacheInvalidator invalidator;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired ReplacePersonRolesUseCase replaceRoles;
+  @Autowired RevokePersonRoleUseCase revokeRole;
+  @Autowired ScopedAuthorizationService scoped;
   @Autowired IsSessionActiveUseCase activeSession;
   @Autowired SearchService search;
   @Autowired InstitutionRoleManagementService roles;
@@ -80,6 +84,53 @@ class RoleScopePostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @AfterEach
   void clearPrincipal() {
     SecurityContextHolder.clearContext();
+  }
+
+  @Test
+  void sharesAReportRoleAcrossPeopleWithIndependentPathsAndRevokesOnlyTheSelectedGrant() {
+    final UUID institution = fixtures.firstInstitutionId();
+    final UUID professorado = UUID.randomUUID();
+    final UUID cav = UUID.randomUUID();
+    final UUID firstPerson = UUID.randomUUID();
+    final UUID secondPerson = UUID.randomUUID();
+    fixtures.insertTrainingPath(professorado, institution);
+    fixtures.insertTrainingPath(cav, institution);
+    fixtures.insertPerson(firstPerson, institution, "99110021", false);
+    fixtures.insertPerson(secondPerson, institution, "99110022", false);
+
+    final var instruments = PermissionCode.REPORT_INSTRUMENTS_READ;
+    final var teachers = PermissionCode.REPORT_TEACHERS_READ;
+    final UUID firstAssignment = assignment(firstPerson, institution, instruments);
+    final UUID sharedRole = roleId(firstAssignment);
+    final UUID secondAssignment = assignExistingRole(secondPerson, institution, sharedRole);
+    final UUID teacherAssignment = assignment(firstPerson, institution, teachers);
+    selectPath(firstAssignment, professorado);
+    selectPath(secondAssignment, cav);
+    selectPath(teacherAssignment, cav);
+
+    authenticate(firstPerson, institution);
+    assertThat(scoped.access(instruments).trainingPathIds()).containsExactly(professorado);
+    assertThat(scoped.access(teachers).trainingPathIds()).containsExactly(cav);
+    assertThat(scoped.access(PermissionCode.COURSE_ENROLLMENT_READ).institutional()).isFalse();
+    assertThat(scoped.access(PermissionCode.COURSE_ENROLLMENT_READ).trainingPathIds()).isEmpty();
+    authenticate(secondPerson, institution);
+    assertThat(scoped.access(instruments).trainingPathIds()).containsExactly(cav);
+
+    final UUID additionalAssignment = assignment(firstPerson, institution, instruments);
+    selectPath(additionalAssignment, cav);
+    invalidator.evictPerson(firstPerson, institution);
+    authenticate(firstPerson, institution);
+    assertThat(scoped.access(instruments).trainingPathIds())
+        .containsExactlyInAnyOrder(professorado, cav);
+
+    authenticatePlatformAdministrator();
+    revokeRole.execute(institution, firstPerson, sharedRole, true);
+
+    authenticate(firstPerson, institution);
+    assertThat(scoped.access(instruments).trainingPathIds()).containsExactly(cav);
+    assertThat(scoped.access(teachers).trainingPathIds()).containsExactly(cav);
+    authenticate(secondPerson, institution);
+    assertThat(scoped.access(instruments).trainingPathIds()).containsExactly(cav);
   }
 
   @Test
@@ -610,7 +661,7 @@ class RoleScopePostgresIntegrationTest extends DatabaseMigrationTestSupport {
   }
 
   private UUID assignment(UUID person, UUID institution, PermissionCode permission) {
-    UUID role = UUID.randomUUID(), assignment = UUID.randomUUID();
+    UUID role = UUID.randomUUID();
     jdbcTemplate.update(
         "INSERT INTO roles (role_id, code, name, scope, is_system, institution_id, created_at, updated_at) VALUES (?, ?, ?, 'INSTITUTION', false, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         role,
@@ -621,6 +672,11 @@ class RoleScopePostgresIntegrationTest extends DatabaseMigrationTestSupport {
         "INSERT INTO role_permissions (role_id, permission_id) SELECT ?, permission_id FROM permissions WHERE code = ?",
         role,
         permission.getCode());
+    return assignExistingRole(person, institution, role);
+  }
+
+  private UUID assignExistingRole(UUID person, UUID institution, UUID role) {
+    final UUID assignment = UUID.randomUUID();
     jdbcTemplate.update(
         "INSERT INTO person_role_assignments (person_role_assignment_id, person_id, role_id, institution_id, created_at, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         assignment,

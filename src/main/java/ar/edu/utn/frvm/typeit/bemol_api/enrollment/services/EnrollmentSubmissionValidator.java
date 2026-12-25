@@ -9,6 +9,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplicatio
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EducationLevel;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EnrollmentFormNativeBlock;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentMessages;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentNativeFormMessages;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentValidationException;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
 import java.time.Period;
@@ -41,6 +42,14 @@ public class EnrollmentSubmissionValidator {
           application.getPreference(),
           form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES),
           errors);
+    }
+
+    final var preference = application.getPreference();
+    if (form.hasBlock(EnrollmentFormNativeBlock.MEDIA_CONSENT_V1)
+        && (preference == null
+            || preference.getDeletedAt() != null
+            || preference.getMediaConsent() == null)) {
+      errors.put("preference.mediaConsent", EnrollmentNativeFormMessages.MEDIA_CONSENT_REQUIRED);
     }
 
     if (!errors.isEmpty()) {

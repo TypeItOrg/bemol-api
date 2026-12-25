@@ -15,7 +15,9 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.payloads.ReplaceCourseClassesRe
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.ReplaceCourseClassesUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateAcademicYearStatusUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.exceptions.ScopedResourceNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AssignPersonSystemRoleUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionRoleProvisioner;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.*;
@@ -56,6 +58,8 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
   @Autowired ReplaceCourseClassesUseCase replaceClasses;
   @Autowired PlatformTransactionManager transactions;
   @Autowired CourseEnrollmentService enrollments;
+  @Autowired CreateCourseEnrollmentUseCase creation;
+  @Autowired PrerequisiteOverrideUseCase overrides;
   @Autowired EnrollmentApplicationService applications;
   @Autowired ApproveEnrollmentApplicationUseCase approve;
   @Autowired RejectEnrollmentApplicationCourseUseCase reject;
@@ -328,6 +332,356 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
                 replacement.id(),
                 request.personId()))
         .isEqualTo(2);
+  }
+
+  @Test
+  void authorizesOneSelectionAndRevalidatesItUntilEnrollment() throws Exception {
+    final var f = fixture(false);
+    final var first = prerequisite(f, 2);
+    final var draft = draft(f, "00015001");
+    assertThatThrownBy(() -> select(draft, f.courseId()))
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+
+    final var actor = overrideActor(f, f.pathId(), draft(f, "00015002").personId());
+    http.perform(
+            MockMvcRequestBuilders.get(
+                    "/api/v1/institutions/{id}/enrollment-applications/{applicationId}/prerequisite-override-courses",
+                    f.institutionId(),
+                    draft.applicationId())
+                .principal(SecurityContextHolder.getContext().getAuthentication())
+                .param("search", "curso")
+                .param("size", "1"))
+        .andExpect(MockMvcResultMatchers.status().isOk())
+        .andExpect(
+            MockMvcResultMatchers.jsonPath("$.items[0].courseId").value(f.courseId().toString()))
+        .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].eligibility.eligible").value(false));
+    final var decision =
+        new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(first), "Autorización fundada");
+    final var endpoint =
+        "/api/v1/institutions/{id}/enrollment-applications/{applicationId}/courses/{courseId}/prerequisite-overrides";
+    http.perform(
+            MockMvcRequestBuilders.post(
+                    endpoint, f.institutionId(), draft.applicationId(), f.courseId())
+                .principal(SecurityContextHolder.getContext().getAuthentication())
+                .contentType("application/json")
+                .content(
+                    """
+                {"requestId":"%s","prerequisiteIds":["%s"],"reason":"  "}
+                """
+                        .formatted(decision.requestId(), first)))
+        .andExpect(MockMvcResultMatchers.status().isBadRequest());
+    http.perform(
+            MockMvcRequestBuilders.post(
+                    endpoint, f.institutionId(), draft.applicationId(), f.courseId())
+                .principal(SecurityContextHolder.getContext().getAuthentication())
+                .contentType("application/json")
+                .content(
+                    """
+                {"requestId":"%s","prerequisiteIds":["%s"],"reason":"Autorización fundada"}
+                """
+                        .formatted(decision.requestId(), first)))
+        .andExpect(MockMvcResultMatchers.status().isOk())
+        .andExpect(MockMvcResultMatchers.jsonPath("$.authorityPersonId").value(actor.toString()))
+        .andExpect(MockMvcResultMatchers.jsonPath("$.authorityName").isNotEmpty());
+    final var recorded =
+        overrides.authorizeSelection(
+            f.institutionId(), draft.applicationId(), f.courseId(), decision);
+    assertThat(recorded.selectionId()).isEqualTo(childId(draft));
+    assertThat(
+            overrides
+                .applicationContext(f.institutionId(), draft.applicationId(), f.courseId())
+                .decisions())
+        .containsExactly(recorded);
+    assertThat(auditActions(draft.applicationId())).containsExactly("COURSE_PREREQUISITE_OVERRIDE");
+
+    authenticatePlatformAdministrator();
+    completeDraft(draft);
+    final var second = prerequisite(f, 3);
+    assertThatThrownBy(
+            () ->
+                applications.submitApplication(
+                    draft.personId(), draft.applicationId(), revision(draft)))
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    authenticateActor(f, actor);
+    overrides.authorizeSelection(
+        f.institutionId(),
+        draft.applicationId(),
+        f.courseId(),
+        new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(second), "Segunda decisión"));
+    authenticatePlatformAdministrator();
+    applications.submitApplication(draft.personId(), draft.applicationId(), revision(draft));
+    approve.execute(f.institutionId(), draft.applicationId(), null);
+
+    final var third = prerequisite(f, 4);
+    assertThatThrownBy(() -> enroll(f, draft))
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    authenticateActor(f, actor);
+    overrides.authorizeSelection(
+        f.institutionId(),
+        draft.applicationId(),
+        f.courseId(),
+        new PrerequisiteOverrideRequest(
+            UUID.randomUUID(), Set.of(third), "Decisión para la confirmación"));
+    authenticatePlatformAdministrator();
+    final var enrollment = enroll(f, draft);
+    assertThat(enroll(f, draft).id()).isEqualTo(enrollment.id());
+    assertThat(overrides.enrollmentDecisions(f.institutionId(), enrollment.id())).hasSize(3);
+
+    final var unrelated = draft(f, "00015003");
+    assertThatThrownBy(() -> select(unrelated, f.courseId()))
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+  }
+
+  @Test
+  void keepsManualEnrollmentAndDecisionAtomicAndEnforcesDuplicatesAndCapacity() {
+    final var f = fixture(false);
+    final var prerequisite = prerequisite(f, 2);
+    final var first = draft(f, "00015101");
+    final var second = draft(f, "00015102");
+    final var firstStudent = studentFor(f, first);
+    final var secondStudent = studentFor(f, second);
+    final var schedule = assignment(f).assignments();
+    final var manual =
+        new CreateManualCourseEnrollmentRequest(
+            firstStudent, f.courseId(), f.classId(), schedule, null, null);
+    final var authorizing =
+        new PrerequisiteOverrideRequest(
+            UUID.randomUUID(), Set.of(prerequisite), "Autorizar este ingreso");
+    final var command = new ManualPrerequisiteOverrideRequest(manual, authorizing);
+    assertThatThrownBy(() -> enrollments.createManual(f.institutionId(), manual, null))
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    final var actor = overrideActor(f, f.pathId(), draft(f, "00015103").personId());
+    final var enrolled = creation.manualWithOverride(f.institutionId(), command);
+    assertThat(creation.manualWithOverride(f.institutionId(), command).id())
+        .isEqualTo(enrolled.id());
+    assertThat(overrides.enrollmentDecisions(f.institutionId(), enrolled.id()))
+        .singleElement()
+        .satisfies(
+            record -> {
+              assertThat(record.authorityPersonId()).isEqualTo(actor);
+              assertThat(record.studentId()).isEqualTo(firstStudent);
+              assertThat(record.requirements())
+                  .extracting(AcademicRequirementResponse::prerequisiteId)
+                  .containsExactly(prerequisite);
+            });
+    assertThat(auditActions(enrolled.id()))
+        .containsExactlyInAnyOrder("COURSE_ENROLLMENT_CREATED", "COURSE_PREREQUISITE_OVERRIDE");
+
+    final var other =
+        new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(prerequisite), "Nuevo intento");
+    assertThatThrownBy(
+            () ->
+                creation.manualWithOverride(
+                    f.institutionId(), new ManualPrerequisiteOverrideRequest(manual, other)))
+        .hasMessage(EnrollmentMessages.COURSE_ALREADY_ENROLLED);
+    final var next =
+        new CreateManualCourseEnrollmentRequest(
+            secondStudent, f.courseId(), f.classId(), schedule, null, null);
+    assertThatThrownBy(
+            () ->
+                creation.manualWithOverride(
+                    f.institutionId(), new ManualPrerequisiteOverrideRequest(next, other)))
+        .hasMessage(EnrollmentMessages.COURSE_CAPACITY_EXCEEDED);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM course_prerequisite_decisions WHERE institution_id = ?",
+                Long.class,
+                f.institutionId()))
+        .isEqualTo(1L);
+  }
+
+  @Test
+  void rejectsCrossedScopesSelfAuthorizationAndClosedPeriodsAndDoesNotReuseRemovedSelections() {
+    final var f = fixture(false);
+    final var prerequisite = prerequisite(f, 2);
+    final var draft = draft(f, "00015201");
+    final var request =
+        new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(prerequisite), "Autorizar");
+    final var foreignActor = draft(f, "00015202").personId();
+    final var path =
+        tx(
+            () ->
+                persist(
+                        TrainingPath.create(
+                            em.find(Institution.class, f.institutionId()), "Otro", null))
+                    .getId());
+    final var actor = draft(f, "00015203").personId();
+    overrideActor(f, path, foreignActor);
+    assertThatThrownBy(
+            () ->
+                catalog.forDraftOverride(
+                    f.institutionId(), draft.applicationId(), null, PageRequest.of(0, 1)))
+        .isInstanceOf(ScopedResourceNotFoundException.class);
+    assertThatThrownBy(
+            () ->
+                overrides.authorizeSelection(
+                    f.institutionId(), draft.applicationId(), f.courseId(), request))
+        .isInstanceOf(ScopedResourceNotFoundException.class);
+
+    overrideActor(f, f.pathId(), actor);
+    final var approved =
+        overrides.authorizeSelection(
+            f.institutionId(), draft.applicationId(), f.courseId(), request);
+    authenticatePlatformAdministrator();
+    applications.updateDraft(
+        draft.personId(),
+        draft.applicationId(),
+        new UpdateEnrollmentDraftRequest(
+            EnrollmentDraftData.builder().courses(List.of()).build(), revision(draft)));
+    assertThatThrownBy(() -> select(draft, f.courseId()))
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    periodStatus.execute(
+        f.institutionId(),
+        f.periodId(),
+        new EnrollmentPeriodStatusRequest(EnrollmentPeriodStatus.CLOSED));
+    authenticateActor(f, actor);
+    assertThat(
+            overrides
+                .authorizeSelection(f.institutionId(), draft.applicationId(), f.courseId(), request)
+                .id())
+        .isEqualTo(approved.id());
+    assertThat(
+            overrides
+                .applicationContext(f.institutionId(), draft.applicationId(), f.courseId())
+                .decisions())
+        .isEmpty();
+    assertThatThrownBy(
+            () ->
+                overrides.authorizeSelection(
+                    f.institutionId(),
+                    draft.applicationId(),
+                    f.courseId(),
+                    new PrerequisiteOverrideRequest(
+                        UUID.randomUUID(), Set.of(prerequisite), "Nuevo")))
+        .isInstanceOf(EnrollmentPeriodClosedException.class);
+
+    overrideActor(f, f.pathId(), draft.personId());
+    assertThatThrownBy(
+            () ->
+                catalog.forDraftOverride(
+                    f.institutionId(), draft.applicationId(), null, PageRequest.of(0, 1)))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    assertThatThrownBy(
+            () ->
+                overrides.authorizeSelection(
+                    f.institutionId(), draft.applicationId(), f.courseId(), request))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+  }
+
+  private UUID prerequisite(Fixture f, int order) {
+    return tx(
+        () -> {
+          final var target = em.find(Course.class, f.courseId()).getStudyPlanSpace();
+          final var institution = target.getInstitution();
+          final var plan = target.getStudyPlan();
+          final var space =
+              persist(
+                  AcademicSpace.create(
+                      institution,
+                      "Correlativa " + order,
+                      null,
+                      AcademicSpaceType.SUBJECT,
+                      AcademicSpaceFormat.GRUPAL,
+                      false));
+          final var required =
+              persist(
+                  StudyPlanSpace.create(
+                      institution,
+                      plan,
+                      space,
+                      null,
+                      RequirementType.REQUIRED,
+                      order,
+                      ApprovalMode.PROMOTION));
+          return persist(
+                  Prerequisite.create(
+                      plan,
+                      target,
+                      required,
+                      RequirementStage.TO_ENROLL,
+                      RequiredCondition.REGULAR))
+              .getId();
+        });
+  }
+
+  private UUID studentFor(Fixture f, Request request) {
+    return tx(
+        () ->
+            persist(
+                    Student.builder()
+                        .institution(em.find(Institution.class, f.institutionId()))
+                        .person(em.find(Person.class, request.personId()))
+                        .fileNumber(request.personId().toString())
+                        .enrollmentDate(LocalDate.of(2026, 1, 1))
+                        .build())
+                .getId());
+  }
+
+  private UUID overrideActor(Fixture f, UUID path, UUID actor) {
+    tx(
+        () -> {
+          grant(
+              f,
+              actor,
+              null,
+              List.of(
+                  "COURSE_ENROLLMENT_READ",
+                  "COURSE_ENROLLMENT_CREATE",
+                  "ENROLLMENT_APPLICATION_READ"));
+          grant(f, actor, path, List.of("COURSE_ENROLLMENT_PREREQUISITE_OVERRIDE"));
+          return null;
+        });
+    authenticateActor(f, actor);
+    return actor;
+  }
+
+  private void grant(Fixture f, UUID actor, UUID path, List<String> permissions) {
+    final var role = UUID.randomUUID();
+    final var assignment = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO roles (role_id, code, name, scope, is_system, institution_id, created_at, updated_at)
+        VALUES (?, ?, ?, 'INSTITUTION', false, ?, now(), now())
+        """,
+        role,
+        "TEST_" + role,
+        "Rol " + role,
+        f.institutionId());
+    for (final var permission : permissions) {
+      jdbcTemplate.update(
+          """
+          INSERT INTO role_permissions (role_id, permission_id) SELECT ?, permission_id FROM permissions WHERE code = ?
+          """,
+          role,
+          PermissionCode.valueOf(permission).getCode());
+    }
+    jdbcTemplate.update(
+        """
+        INSERT INTO person_role_assignments (person_role_assignment_id, person_id, role_id, institution_id, access_scope, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, now(), now())
+        """,
+        assignment,
+        actor,
+        role,
+        f.institutionId(),
+        path == null ? "INSTITUTION" : "TRAINING_PATHS");
+    if (path != null) {
+      jdbcTemplate.update(
+          """
+          INSERT INTO person_role_assignment_training_paths (person_role_assignment_id, training_path_id) VALUES (?, ?)
+          """,
+          assignment,
+          path);
+    }
+  }
+
+  private void authenticateActor(Fixture f, UUID actor) {
+    final var principal =
+        new JwtAuthenticatedUser(
+            UUID.randomUUID(), actor, "00015900", f.institutionId(), UUID.randomUUID(), "test");
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken(principal, "", "ROLE_INSTITUTIONAL_USER"));
   }
 
   private EnrollmentAttachmentResponse uploadEnrollmentAttachment(
@@ -1091,6 +1445,12 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
   private Request submitted(Fixture f, String document) {
     final var request = draft(f, document);
     select(request, f.courseId());
+    completeDraft(request);
+    applications.submitApplication(request.personId(), request.applicationId(), revision(request));
+    return request;
+  }
+
+  private void completeDraft(Request request) {
     applications.updateDraft(
         request.personId(),
         request.applicationId(),
@@ -1111,8 +1471,6 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
                         .build())
                 .build(),
             revision(request)));
-    applications.submitApplication(request.personId(), request.applicationId(), revision(request));
-    return request;
   }
 
   private void select(Request request, UUID courseId) {

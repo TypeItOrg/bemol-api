@@ -15,11 +15,14 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentMessages
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentValidationException;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseEnrollmentRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.EnrollmentApplicationCourseRepository;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicRequirementResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CreateManualCourseEnrollmentRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.EnrollApplicationCourseRequest;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ManualPrerequisiteOverrideRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.StudentRepository;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +37,7 @@ public class CreateCourseEnrollmentUseCase {
   private final CourseEnrollmentSchedules schedules;
   private final CourseEnrollmentAvailability availability;
   private final AcademicEligibilityService eligibility;
+  private final CoursePrerequisiteDecisions prerequisiteDecisions;
   private final CourseEnrollmentRepository enrollments;
   private final EnrollmentApplicationCourseRepository applications;
   private final StudentRepository students;
@@ -48,6 +52,25 @@ public class CreateCourseEnrollmentUseCase {
       final UUID institutionId,
       final CreateManualCourseEnrollmentRequest request,
       final @Nullable UUID authorityPersonId) {
+    return manual(institutionId, request, authorityPersonId, null);
+  }
+
+  @Transactional
+  public CourseEnrollmentResponse manualWithOverride(
+      final UUID institutionId, final ManualPrerequisiteOverrideRequest command) {
+    access.require(
+        PermissionCode.COURSE_ENROLLMENT_PREREQUISITE_OVERRIDE,
+        institutionId,
+        ScopedResource.COURSE,
+        command.enrollment().courseId());
+    return manual(institutionId, command.enrollment(), null, command);
+  }
+
+  private CourseEnrollmentResponse manual(
+      final UUID institutionId,
+      final CreateManualCourseEnrollmentRequest request,
+      final @Nullable UUID authorityPersonId,
+      final @Nullable ManualPrerequisiteOverrideRequest override) {
     access.require(
         PermissionCode.COURSE_ENROLLMENT_CREATE,
         institutionId,
@@ -60,11 +83,45 @@ public class CreateCourseEnrollmentUseCase {
             .findByIdAndInstitution_Id(request.studentId(), institutionId)
             .orElseThrow(
                 () -> new EnrollmentValidationException(EnrollmentMessages.PERSON_ID_NOT_FOUND));
+    final var applicantId = student.getPerson().getId();
+    final var actor =
+        override == null ? authorityPersonId : prerequisiteDecisions.authorityFor(applicantId);
+    if (override != null) {
+      final var replay =
+          prerequisiteDecisions.replay(
+              institutionId,
+              java.util.Objects.requireNonNull(actor),
+              request.courseId(),
+              null,
+              override.decision());
+      if (replay.isPresent()) {
+        final var entry = replay.get();
+        if (!request.equals(entry.getManualRequest())) {
+          throw CoursePrerequisiteDecisions.conflict();
+        }
+        return responses.from(
+            enrollments
+                .findByIdAndInstitutionId(entry.getEnrollmentId(), institutionId)
+                .orElseThrow(EnrollmentApplicationNotFoundException::new));
+      }
+    }
+
     final var course = context.activeCourse(institutionId, request.courseId());
     final var courseClass = context.courseClass(institutionId, course, request.courseClassId());
     final var assignments = schedules.resolve(course, courseClass, request.assignments());
-    eligibility.requireEligible(institutionId, student.getPerson().getId(), course);
+    final List<AcademicRequirementResponse> approved;
+    if (override == null) {
+      eligibility.requireEligible(institutionId, applicantId, course);
+      approved = List.of();
+    } else {
+      final var current = eligibility.evaluate(institutionId, applicantId, course);
+      approved = prerequisiteDecisions.authorize(current, override.decision());
+      AcademicEligibilityService.requireCovered(current, approved);
+    }
     availability.requireAvailable(institutionId, student, course, assignments);
+    if (override != null) {
+      journal.deferPrerequisiteCheck();
+    }
 
     final var enrollment =
         CourseEnrollment.create(
@@ -86,8 +143,12 @@ public class CreateCourseEnrollmentUseCase {
         AcademicEnrollmentStatus.IN_PROGRESS,
         "MANUAL_ENROLLMENT",
         null,
-        authorityPersonId);
-    journal.flush();
+        actor);
+    if (override != null) {
+      prerequisiteDecisions.recordManual(
+          enrollment, java.util.Objects.requireNonNull(actor), override, approved);
+    }
+    journal.flush(override != null);
     approvals.reevaluateApprovedPendingForCourse(institutionId, course.getId());
 
     return responses.from(enrollment);
@@ -133,7 +194,8 @@ public class CreateCourseEnrollmentUseCase {
     final var student =
         context.getOrCreateStudent(
             institution, applicationCourse.getEnrollmentApplication().getApplicantPerson());
-    eligibility.requireEligible(institutionId, student.getPerson().getId(), course);
+    prerequisiteDecisions.requireEligible(
+        institutionId, student.getPerson().getId(), course, applicationCourse);
     availability.requireAvailable(institutionId, student, course, assignments);
 
     final var enrollment =

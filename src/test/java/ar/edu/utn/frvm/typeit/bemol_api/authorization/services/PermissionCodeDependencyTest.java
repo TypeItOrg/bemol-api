@@ -2,12 +2,54 @@ package ar.edu.utn.frvm.typeit.bemol_api.authorization.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.config.DefaultRolePermissions;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionGroup;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.payloads.InstitutionPermissionGroupResponse;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class PermissionCodeDependencyTest {
+
+  @Test
+  void exposesIndependentScopedReportPermissionsAndRestrictsDefaultGrants() {
+    final var reportPermissions =
+        Set.of(
+            PermissionCode.REPORT_OVERVIEW_READ,
+            PermissionCode.REPORT_INSTRUMENTS_READ,
+            PermissionCode.REPORT_TEACHERS_READ,
+            PermissionCode.REPORT_SPACE_RESULTS_READ,
+            PermissionCode.REPORT_STUDENT_HISTORY_READ,
+            PermissionCode.REPORT_APPLICATIONS_READ,
+            PermissionCode.REPORT_DEMOGRAPHICS_READ);
+    final var exception = PermissionCode.COURSE_ENROLLMENT_PREREQUISITE_OVERRIDE;
+    final var administrator = SystemRoleCode.INSTITUTIONAL_AUTHORITY;
+    final var defaults = DefaultRolePermissions.institutional(administrator);
+    final var group = InstitutionPermissionGroupResponse.from(PermissionGroup.REPORTS, defaults);
+
+    assertThat(group.permissions())
+        .allSatisfy(
+            permission -> {
+              assertThat(permission.supportsTrainingPaths()).isTrue();
+              assertThat(permission.grantable()).isTrue();
+              assertThat(permission.requiredPermissions()).isEmpty();
+            })
+        .extracting(permission -> PermissionCode.fromCode(permission.code()))
+        .containsExactlyInAnyOrderElementsOf(reportPermissions);
+    assertThat(defaults).containsAll(reportPermissions).contains(exception);
+    assertThat(exception.supportsTrainingPaths()).isTrue();
+    assertThat(exception.requiredPermissions())
+        .containsExactly(PermissionCode.COURSE_ENROLLMENT_READ);
+    for (final var role : SystemRoleCode.values()) {
+      if (role != administrator) {
+        assertThat(DefaultRolePermissions.institutional(role))
+            .doesNotContainAnyElementsOf(reportPermissions)
+            .doesNotContain(exception);
+      }
+    }
+  }
 
   @Test
   void courseSelectionReadIncludesTheApplicationDetailItNeeds() {

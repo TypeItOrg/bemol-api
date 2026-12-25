@@ -22,6 +22,9 @@ public interface PersonRepository extends JpaRepository<Person, UUID> {
 
   Optional<Person> findByIdAndInstitution_Id(UUID personId, UUID institutionId);
 
+  java.util.List<Person> findByInstitution_IdAndIdIn(
+      UUID institutionId, java.util.Collection<UUID> personIds);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
       """

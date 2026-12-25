@@ -3,7 +3,6 @@ package ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CourseEnrollment;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.AcademicEnrollmentStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentEnrollmentCountResponse;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
@@ -88,25 +87,6 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
       Pageable pageable);
 
   @Query(
-      """
-      SELECT new ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentEnrollmentCountResponse(
-        instrument.id, instrument.name, instrument.icon,
-        COUNT(DISTINCT CASE WHEN enrollment.status = ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus.ENROLLED THEN enrollment.student.id END),
-        COUNT(DISTINCT enrollment.student.id))
-      FROM Course course
-      JOIN course.instrument instrument
-      LEFT JOIN CourseEnrollment enrollment ON enrollment.course.id = course.id AND enrollment.institution.id = :institutionId
-        AND enrollment.status IN (ENROLLED, COMPLETED)
-      WHERE course.institution.id = :institutionId
-        AND course.academicYear.id = :academicYearId
-        AND course.deletedAt IS NULL
-      """
-          + INSTITUTIONAL_READ_SCOPE
-          + " GROUP BY instrument.id, instrument.name, instrument.icon ORDER BY instrument.name, instrument.id")
-  List<InstrumentEnrollmentCountResponse> countStudentsByInstrument(
-      @Param("institutionId") UUID institutionId, @Param("academicYearId") UUID academicYearId);
-
-  @Query(
       "SELECT enrollment FROM CourseEnrollment enrollment WHERE enrollment.institution.id = :institutionId AND enrollment.student.id = :studentId AND enrollment.course.id = :courseId AND enrollment.status = :status")
   Optional<CourseEnrollment> findByStudentAndCourseAndStatus(
       @Param("institutionId") UUID institutionId,
@@ -154,15 +134,27 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
   Optional<CourseEnrollment> findByInstitution_IdAndApplicationCourse_Id(
       UUID institutionId, UUID applicationCourseId);
 
+  default List<CourseEnrollment> findAcademicEvidence(
+      UUID institutionId, UUID personId, java.util.Collection<UUID> spaceIds) {
+    return findEvidenceForEnrollmentStatuses(
+        institutionId,
+        personId,
+        spaceIds,
+        ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.AcademicEvidence.EFFECTIVE_ENROLLMENTS);
+  }
+
   @EntityGraph(attributePaths = {"course", "course.studyPlanSpace"})
   @Query(
       """
       SELECT enrollment FROM CourseEnrollment enrollment
       WHERE enrollment.institution.id = :institutionId AND enrollment.student.person.id = :personId
         AND enrollment.course.studyPlanSpace.id IN :spaceIds
-        AND enrollment.status IN (ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus.ENROLLED,
-          ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus.COMPLETED)
+        AND enrollment.status IN :statuses
       """)
-  List<CourseEnrollment> findAcademicEvidence(
-      UUID institutionId, UUID personId, java.util.Collection<UUID> spaceIds);
+  List<CourseEnrollment> findEvidenceForEnrollmentStatuses(
+      UUID institutionId,
+      UUID personId,
+      java.util.Collection<UUID> spaceIds,
+      java.util.Set<ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus>
+          statuses);
 }

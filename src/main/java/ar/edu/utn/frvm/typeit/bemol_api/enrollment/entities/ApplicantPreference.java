@@ -46,6 +46,9 @@ public class ApplicantPreference extends SoftDeletable implements AuditSubject {
   @Builder.Default
   private boolean allowsImageUse = false;
 
+  @Column(name = "media_consent")
+  private @org.jspecify.annotations.Nullable Boolean mediaConsent;
+
   @Column(name = "is_reenrolling", nullable = false)
   @Builder.Default
   private boolean isReenrolling = false;
@@ -62,6 +65,7 @@ public class ApplicantPreference extends SoftDeletable implements AuditSubject {
     return AuditSnapshot.fields()
         .compare("preferredShift", "Turno preferido", preferredShift)
         .compare("allowsImageUse", "Autoriza uso de imagen", allowsImageUse)
+        .compare("mediaConsent", "Autoriza imagen y voz", mediaConsent)
         .compare("reenrolling", "Reinscripción", isReenrolling)
         .compare("previousTeacher", "Docente anterior", previousTeacher)
         .build();

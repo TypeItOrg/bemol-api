@@ -173,6 +173,7 @@ class UpdatePersonUseCaseTest {
                 "Pérez",
                 "12345678",
                 person.getBirthDate(),
+                null,
                 "0353-123456",
                 "juan@example.com",
                 institutionId,

@@ -16,6 +16,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.OwnWeeklySchedulesRe
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.UpdateAcademicEnrollmentStatusRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.WithdrawCourseEnrollmentRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.CourseEnrollmentService;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.InstrumentReportUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.ListOwnWeeklySchedulesUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.OperatingContextResolver;
 import jakarta.validation.Valid;
@@ -46,6 +47,7 @@ public class CourseEnrollmentController {
   private final CourseEnrollmentService courseEnrollmentService;
   private final ListOwnWeeklySchedulesUseCase listOwnWeeklySchedulesUseCase;
   private final OperatingContextResolver operatingContext;
+  private final InstrumentReportUseCase reports;
 
   @GetMapping(version = Version.V1)
   @RequiresPermission(PermissionCode.COURSE_ENROLLMENT_READ)
@@ -61,10 +63,10 @@ public class CourseEnrollmentController {
   }
 
   @GetMapping(value = "/by-instrument", version = Version.V1)
-  @RequiresPermission(PermissionCode.COURSE_ENROLLMENT_READ)
+  @RequiresPermission(PermissionCode.REPORT_INSTRUMENTS_READ)
   public List<InstrumentEnrollmentCountResponse> countStudentsByInstrument(
       @PathVariable final UUID institutionId, @RequestParam final UUID academicYearId) {
-    return courseEnrollmentService.countStudentsByInstrument(institutionId, academicYearId);
+    return reports.countInstruments(institutionId, academicYearId);
   }
 
   @GetMapping(value = "/mine", version = Version.V1)

@@ -74,6 +74,9 @@ public class UpdatePersonByAdminUseCase {
         request.birthDate() != null ? request.birthDate() : person.getBirthDate(),
         person.getBirthCity(),
         nationalityCountry);
+    if (request.recordedSex() != null) {
+      person.recordSex(request.recordedSex());
+    }
     person.updateContact(
         person.getEmail(),
         request.phoneNumber() != null ? request.phoneNumber() : person.getPhoneNumber());

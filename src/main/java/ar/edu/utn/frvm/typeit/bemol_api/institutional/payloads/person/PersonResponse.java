@@ -1,6 +1,7 @@
 package ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.person;
 
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
+import ar.edu.utn.frvm.typeit.bemol_api.institutional.enums.RecordedSex;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.CountrySummaryResponse;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -14,6 +15,7 @@ public record PersonResponse(
     String lastName,
     String documentNumber,
     LocalDate birthDate,
+    @Nullable @io.swagger.v3.oas.annotations.media.Schema(nullable = true) RecordedSex recordedSex,
     @Nullable String phoneNumber,
     @Nullable @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String email,
     UUID institutionId,
@@ -30,6 +32,7 @@ public record PersonResponse(
         .lastName(person.getLastName())
         .documentNumber(person.getDocumentNumber())
         .birthDate(person.getBirthDate())
+        .recordedSex(person.getRecordedSex())
         .phoneNumber(person.getPhoneNumber())
         .email(person.getEmail())
         .institutionId(person.getInstitution().getId())
