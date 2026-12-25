@@ -58,16 +58,22 @@ final class EnrollmentDraftDataMapper {
       final ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplicationFormState
           form,
       final @Nullable ApplicantPreference applicantPreference) {
-    if (form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES)) {
-      return preference(applicantPreference);
+    final var preferences = form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES);
+    final var shift = preferences || form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT);
+    final var media = form.hasBlock(EnrollmentFormNativeBlock.MEDIA_CONSENT_V1);
+    if (!shift && !media) {
+      return null;
     }
-    if (form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT)) {
-      return PreferenceDto.builder()
-          .preferredShift(
-              applicantPreference == null ? null : applicantPreference.getPreferredShift())
-          .build();
+    if (applicantPreference == null) {
+      return new PreferenceDto();
     }
-    return null;
+    return PreferenceDto.builder()
+        .preferredShift(shift ? applicantPreference.getPreferredShift() : null)
+        .allowsImageUse(preferences && !media ? applicantPreference.isAllowsImageUse() : null)
+        .isReenrolling(preferences ? applicantPreference.isReenrolling() : null)
+        .previousTeacher(preferences ? applicantPreference.getPreviousTeacher() : null)
+        .mediaConsent(media ? applicantPreference.getMediaConsent() : null)
+        .build();
   }
 
   private static PersonalDataDto personal(final @Nullable Person person) {
@@ -130,19 +136,6 @@ final class EnrollmentDraftDataMapper {
         .phoneNumber(responsible.getPhoneNumber())
         .email(responsible.getEmail())
         .educationLevel(responsible.getEducationLevel())
-        .build();
-  }
-
-  private static PreferenceDto preference(final @Nullable ApplicantPreference preference) {
-    if (preference == null) {
-      return new PreferenceDto();
-    }
-
-    return PreferenceDto.builder()
-        .preferredShift(preference.getPreferredShift())
-        .allowsImageUse(preference.isAllowsImageUse())
-        .isReenrolling(preference.isReenrolling())
-        .previousTeacher(preference.getPreviousTeacher())
         .build();
   }
 

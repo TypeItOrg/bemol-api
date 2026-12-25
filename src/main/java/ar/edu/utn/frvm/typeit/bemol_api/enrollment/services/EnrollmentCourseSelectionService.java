@@ -7,6 +7,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.CourseClassTeacherRe
 import ar.edu.utn.frvm.typeit.bemol_api.academic.interfaces.CourseRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplication;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplicationCourse;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentPeriod;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EnrollmentApplicationCourseStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentMessages;
@@ -41,7 +42,7 @@ public class EnrollmentCourseSelectionService {
   private final CourseEnrollmentRepository enrollments;
   private final StudentRepository students;
   private final EnrollmentApplicationPeriodService periods;
-  private final AcademicEligibilityService eligibility;
+  private final CoursePrerequisiteDecisions prerequisiteDecisions;
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void update(
@@ -63,21 +64,41 @@ public class EnrollmentCourseSelectionService {
           periods.resolveCoursePeriod(
               application, course, existing == null ? null : existing.getEnrollmentPeriod());
       requireAvailable(application, course.getId());
-      eligibility.requireEligible(
-          application.getInstitution().getId(), application.getApplicantPerson().getId(), course);
+      prerequisiteDecisions.requireEligible(
+          application.getInstitution().getId(),
+          application.getApplicantPerson().getId(),
+          course,
+          existing);
       final var teacher = preferredTeacher(application, course, request.preferredTeacherId());
 
       if (existing != null) {
         existing.assignPeriod(period);
         existing.changePreferredTeacher(teacher);
       } else {
-        final var selection =
-            EnrollmentApplicationCourse.create(
-                application.getInstitution(), application, course, teacher);
-        selection.assignPeriod(period);
-        application.addCourseSelection(selection);
+        addSelection(application, course, period, teacher);
       }
     }
+  }
+
+  public EnrollmentApplicationCourse addSelectionForOverride(
+      final EnrollmentApplication application, final Course course) {
+    periods.requireOpen(application);
+    final var period = periods.resolveCoursePeriod(application, course, null);
+    requireAvailable(application, course.getId());
+    return selections.save(addSelection(application, course, period, null));
+  }
+
+  private EnrollmentApplicationCourse addSelection(
+      final EnrollmentApplication application,
+      final Course course,
+      final EnrollmentPeriod period,
+      final @Nullable Person teacher) {
+    final var selection =
+        EnrollmentApplicationCourse.create(
+            application.getInstitution(), application, course, teacher);
+    selection.assignPeriod(period);
+    application.addCourseSelection(selection);
+    return selection;
   }
 
   @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
@@ -144,7 +165,7 @@ public class EnrollmentCourseSelectionService {
     return ids;
   }
 
-  private Course requireCourse(final EnrollmentApplication application, final UUID courseId) {
+  Course requireCourse(final EnrollmentApplication application, final UUID courseId) {
     final var course =
         courses
             .findByIdAndInstitution_Id(courseId, application.getInstitution().getId())

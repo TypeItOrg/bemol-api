@@ -54,13 +54,23 @@ public class EnrollmentDraftUpdater {
       errors.put("healthInclusion", EnrollmentNativeFormMessages.BLOCK_DISABLED);
     }
     final var preference = data.getPreference();
-    if (preference != null
-        && !form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES)
-        && (!form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT)
-            || preference.getAllowsImageUse() != null
-            || preference.getIsReenrolling() != null
-            || preference.getPreviousTeacher() != null)) {
-      errors.put("preference", EnrollmentNativeFormMessages.BLOCK_DISABLED);
+    if (preference != null) {
+      final var hasPreferences = form.hasBlock(EnrollmentFormNativeBlock.PREFERENCES);
+      final var hasMediaConsent = form.hasBlock(EnrollmentFormNativeBlock.MEDIA_CONSENT_V1);
+      if (preference.mediaConsent() != null && !hasMediaConsent) {
+        errors.put("preference.mediaConsent", EnrollmentNativeFormMessages.BLOCK_DISABLED);
+      }
+      if ((!hasPreferences
+              && !hasMediaConsent
+              && !form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT))
+          || (!hasPreferences
+              && (preference.getIsReenrolling() != null || preference.getPreviousTeacher() != null))
+          || (preference.getAllowsImageUse() != null && (!hasPreferences || hasMediaConsent))
+          || (preference.getPreferredShift() != null
+              && !hasPreferences
+              && !form.hasBlock(EnrollmentFormNativeBlock.PREFERRED_SHIFT))) {
+        errors.put("preference", EnrollmentNativeFormMessages.BLOCK_DISABLED);
+      }
     }
     if (!errors.isEmpty()) {
       throw new EnrollmentValidationException(EnrollmentNativeFormMessages.BLOCK_DISABLED, errors);
@@ -158,6 +168,9 @@ public class EnrollmentDraftUpdater {
     }
     if (data.getAllowsImageUse() != null) {
       preference.setAllowsImageUse(data.getAllowsImageUse());
+    }
+    if (data.mediaConsent() != null) {
+      preference.setMediaConsent(data.mediaConsent());
     }
     if (data.getIsReenrolling() != null) {
       preference.setIsReenrolling(data.getIsReenrolling());

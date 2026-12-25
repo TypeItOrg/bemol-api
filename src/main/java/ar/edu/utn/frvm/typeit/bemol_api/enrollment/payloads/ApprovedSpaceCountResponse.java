@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
       "studyPlanVersion",
       "trainingPathName",
       "academicLevelName",
-      "count"
+      "count",
+      "regularizedCount"
     })
 public record ApprovedSpaceCountResponse(
     UUID id,
@@ -21,4 +22,5 @@ public record ApprovedSpaceCountResponse(
     int studyPlanVersion,
     String trainingPathName,
     @Schema(nullable = true) @Nullable String academicLevelName,
-    long count) {}
+    long count,
+    long regularizedCount) {}

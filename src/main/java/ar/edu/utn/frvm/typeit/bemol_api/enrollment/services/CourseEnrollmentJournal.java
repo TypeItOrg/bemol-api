@@ -19,6 +19,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ public class CourseEnrollmentJournal {
   private final CourseEnrollmentRepository enrollments;
   private final Clock clock;
   private final CourseEnrollmentAudit audit;
+  private final JdbcTemplate jdbc;
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void record(
@@ -96,9 +98,22 @@ public class CourseEnrollmentJournal {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public void deferPrerequisiteCheck() {
+    jdbc.execute("SET CONSTRAINTS course_enrollment_academic_requirements DEFERRED");
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public void flush() {
+    flush(false);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void flush(final boolean checkPrerequisiteDecision) {
     try {
       enrollments.flush();
+      if (checkPrerequisiteDecision) {
+        jdbc.execute("SET CONSTRAINTS course_enrollment_academic_requirements IMMEDIATE");
+      }
     } catch (DataIntegrityViolationException exception) {
       throw EnrollmentIntegrityViolationTranslator.courseEnrollment(exception);
     }

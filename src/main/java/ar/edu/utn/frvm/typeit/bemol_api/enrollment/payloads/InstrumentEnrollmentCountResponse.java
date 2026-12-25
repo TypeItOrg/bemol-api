@@ -10,11 +10,18 @@ import java.util.UUID;
       "instrumentName",
       "instrumentIcon",
       "enrolledStudents",
-      "totalStudents"
+      "totalStudents",
+      "hasOffer"
     })
 public record InstrumentEnrollmentCountResponse(
     UUID instrumentId,
     String instrumentName,
     InstrumentIcon instrumentIcon,
     long enrolledStudents,
-    long totalStudents) {}
+    long totalStudents,
+    boolean hasOffer) {
+  public InstrumentEnrollmentCountResponse withoutOffer() {
+    return new InstrumentEnrollmentCountResponse(
+        instrumentId, instrumentName, instrumentIcon, 0, 0, false);
+  }
+}

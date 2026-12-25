@@ -252,6 +252,30 @@ class EnrollmentNativeFormBlocksTest {
     assertThat(data.preference()).isNotNull();
   }
 
+  @Test
+  void requiresAnExplicitMediaConsentOnlyForVersionsContainingTheQuestion() {
+    final var versioned = validApplicant(configured(EnrollmentFormNativeBlock.MEDIA_CONSENT_V1));
+    assertThatThrownBy(() -> validator.validate(versioned, PERSON_ID))
+        .isInstanceOfSatisfying(
+            EnrollmentValidationException.class,
+            error -> assertThat(error.fieldErrors()).containsOnlyKeys("preference.mediaConsent"));
+
+    final var no =
+        EnrollmentDraftData.builder()
+            .preference(PreferenceDto.builder().mediaConsent(false).build())
+            .build();
+    updater.update(versioned, no);
+    assertThatCode(() -> validator.validate(versioned, PERSON_ID)).doesNotThrowAnyException();
+    assertThat(requireNonNull(versioned.getPreference()).getMediaConsent()).isFalse();
+
+    final var legacy = validApplicant(configured(EnrollmentFormNativeBlock.PREFERENCES));
+    assertThatThrownBy(() -> updater.update(legacy, no))
+        .isInstanceOfSatisfying(
+            EnrollmentValidationException.class,
+            error -> assertThat(error.fieldErrors()).containsOnlyKeys("preference.mediaConsent"));
+    assertThat(legacy.getPreference()).isNull();
+  }
+
   private EnrollmentApplication configured(final EnrollmentFormNativeBlock... optional) {
     final var blocks =
         new ArrayList<>(

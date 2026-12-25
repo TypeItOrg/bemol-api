@@ -40,6 +40,8 @@ public enum EnrollmentAuditAction implements AuditOperation {
   ENROLLMENT_APPLICATION_COURSE_WAITLISTED(
       Modules.ENROLLMENTS, "Selección de curso en lista de espera"),
   ENROLLMENT_APPLICATION_COURSE_REJECTED(Modules.ENROLLMENTS, "Opción de curso rechazada"),
+  COURSE_PREREQUISITE_OVERRIDE(
+      Modules.COURSE_ENROLLMENTS, "Excepción de correlatividades autorizada"),
   COURSE_ENROLLMENT_CREATED(Modules.COURSE_ENROLLMENTS, "Cursada creada"),
   COURSE_ENROLLMENT_STATUS_CHANGED(Modules.COURSE_ENROLLMENTS, "Estado de cursada modificado"),
   COURSE_ENROLLMENT_ACADEMIC_STATUS_CHANGED(

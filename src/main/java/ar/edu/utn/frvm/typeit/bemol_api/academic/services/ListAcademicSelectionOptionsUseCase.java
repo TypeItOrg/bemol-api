@@ -2,15 +2,11 @@ package ar.edu.utn.frvm.typeit.bemol_api.academic.services;
 
 import static ar.edu.utn.frvm.typeit.bemol_api.security.handlers.SecurityErrorMessages.DEFAULT_FORBIDDEN_MESSAGE;
 
-import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicSpace;
-import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicYear;
-import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Instrument;
-import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.StudyPlan;
-import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.TrainingPath;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.AcademicYearStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.StudyPlanStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.payloads.AcademicSelectionOptionResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
+import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionGroup;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.PermissionAccess;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.common.web.PaginatedResponse;
@@ -84,10 +80,36 @@ public class ListAcademicSelectionOptionsUseCase {
       @Nullable PermissionCode operation,
       @Nullable UUID id) {
     final var source = AcademicSelectionSource.forResource(resource);
-    final var access = requireAccess(source.permissions(), operation);
+    final boolean reportOperation =
+        operation != null && operation.getGroup() == PermissionGroup.REPORTS;
+    final boolean reportPathOptions =
+        resource.equals("training-paths")
+            && (operation == PermissionCode.REPORT_INSTRUMENTS_READ
+                || operation == PermissionCode.REPORT_TEACHERS_READ
+                || operation == PermissionCode.REPORT_APPLICATIONS_READ
+                || operation == PermissionCode.REPORT_DEMOGRAPHICS_READ
+                || operation == PermissionCode.REPORT_SPACE_RESULTS_READ);
+    final boolean resultPlanOptions =
+        operation == PermissionCode.REPORT_SPACE_RESULTS_READ && resource.equals("study-plans");
+    final var permissions =
+        (reportOperation && resource.equals("academic-years"))
+                || reportPathOptions
+                || resultPlanOptions
+            ? Set.of(operation)
+            : source.permissions();
+    final var access = requireAccess(permissions, operation);
     final var selection =
         selectionQuery(
-            source, access, institutionId, search, active, published, trainingPathId, status, id);
+            source,
+            access,
+            institutionId,
+            search,
+            active,
+            published,
+            trainingPathId,
+            status,
+            id,
+            reportOperation && resource.equals("academic-years") ? operation : null);
 
     final var countQuery =
         entityManager.createQuery("SELECT count(item)" + selection.clause(), Long.class);
@@ -112,7 +134,7 @@ public class ListAcademicSelectionOptionsUseCase {
             .setFirstResult(Math.toIntExact(pageable.getOffset()))
             .setMaxResults(pageable.getPageSize())
             .getResultStream()
-            .map(this::option)
+            .map(AcademicSelectionOptionResponse::from)
             .toList();
 
     return new PaginatedResponse<>(
@@ -152,13 +174,33 @@ public class ListAcademicSelectionOptionsUseCase {
       final @Nullable Boolean published,
       final @Nullable UUID trainingPathId,
       final @Nullable StudyPlanStatus status,
-      final @Nullable UUID id) {
+      final @Nullable UUID id,
+      final @Nullable PermissionCode yearReport) {
     final var parameters = new HashMap<String, Object>();
     parameters.put("institution", institutionId);
     String where = " WHERE item.institution.id = :institution AND item.deletedAt IS NULL";
     if (id != null) {
       where += " AND item.id = :id";
       parameters.put("id", id);
+    }
+    if (yearReport != null && (!access.institutional() || trainingPathId != null)) {
+      final var applicationReport = yearReport == PermissionCode.REPORT_APPLICATIONS_READ;
+      where +=
+          applicationReport
+              ? " AND EXISTS (SELECT 1 FROM EnrollmentApplication sourceRow LEFT JOIN sourceRow.enrollmentPeriod period"
+                  + " WHERE sourceRow.institution.id = :institution AND coalesce(sourceRow.academicYear.id, period.academicYear.id) = item.id"
+                  + " AND sourceRow.deletedAt IS NULL AND sourceRow.status IN (SUBMITTED, APPROVED, PROVISIONALLY_APPROVED, REJECTED)"
+              : " AND EXISTS (SELECT 1 FROM Course sourceRow WHERE sourceRow.institution.id = :institution"
+                  + " AND sourceRow.academicYear.id = item.id AND sourceRow.deletedAt IS NULL";
+      if (!access.institutional()) {
+        where += " AND sourceRow.trainingPathId IN :paths";
+        parameters.put("paths", access.trainingPathIds());
+      }
+      if (trainingPathId != null) {
+        where += " AND sourceRow.trainingPathId = :trainingPath";
+        parameters.put("trainingPath", trainingPathId);
+      }
+      where += ")";
     }
     if (source.pathExpression() != null && !access.institutional()) {
       where += " AND " + source.pathExpression() + " IN :paths";
@@ -198,50 +240,4 @@ public class ListAcademicSelectionOptionsUseCase {
   }
 
   private record SelectionQuery(String clause, Map<String, Object> parameters) {}
-
-  private AcademicSelectionOptionResponse option(Object value) {
-    if (value instanceof StudyPlan item) {
-      return new AcademicSelectionOptionResponse(
-          item.getId(),
-          item.getName(),
-          null,
-          item.getTrainingPath().getId(),
-          item.getTrainingPath().getName(),
-          item.getVersionNumber(),
-          null,
-          null,
-          null);
-    }
-    if (value instanceof TrainingPath item) {
-      return new AcademicSelectionOptionResponse(
-          item.getId(), item.getName(), null, item.getId(), item.getName(), null, null, null, null);
-    }
-    if (value instanceof AcademicYear item) {
-      return new AcademicSelectionOptionResponse(
-          item.getId(),
-          String.valueOf(item.getYear()),
-          item.getYear(),
-          null,
-          null,
-          null,
-          null,
-          null,
-          null);
-    }
-    if (value instanceof AcademicSpace item) {
-      return new AcademicSelectionOptionResponse(
-          item.getId(),
-          item.getName(),
-          null,
-          null,
-          null,
-          null,
-          item.getType().name(),
-          item.getFormat().name(),
-          item.isInstrumental());
-    }
-    final var item = (Instrument) value;
-    return new AcademicSelectionOptionResponse(
-        item.getId(), item.getName(), null, null, null, null, null, null, null);
-  }
 }

@@ -1,6 +1,15 @@
 package ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions;
 
 public final class EnrollmentMessages {
+  public static final String SPACE_RESULT_CATEGORY_REQUIRED =
+      "Seleccioná el espacio y la categoría de resultados.";
+  public static final String REPORT_EXPORT_FILTERS_INVALID =
+      "Los filtros no corresponden a la vista que intentás exportar.";
+  public static final String REPORT_PDF_ROW_LIMIT =
+      "El PDF admite hasta 5.000 filas. Aplicá más filtros o elegí Excel.";
+  public static final String REPORT_EXCEL_ROW_LIMIT =
+      "La consulta supera el máximo de filas de Excel. Aplicá más filtros y volvé a intentar.";
+
   public static final String PDF_UNAVAILABLE =
       "No se pudo generar el PDF. Intentá nuevamente en unos segundos.";
   public static final String PDF_STATE_INVALID =

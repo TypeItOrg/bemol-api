@@ -39,6 +39,7 @@ public class EnrollmentApplicationFormState {
   public boolean hasBlock(final EnrollmentFormNativeBlock block) {
     return formVersion == null
         ? block != EnrollmentFormNativeBlock.PREFERRED_SHIFT
+            && block != EnrollmentFormNativeBlock.MEDIA_CONSENT_V1
         : formVersion.getDefinition().sections().stream()
             .anyMatch(section -> section.nativeBlock() == block);
   }

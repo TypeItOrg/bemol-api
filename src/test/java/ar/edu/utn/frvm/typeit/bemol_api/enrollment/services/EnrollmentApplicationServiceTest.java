@@ -144,7 +144,7 @@ class EnrollmentApplicationServiceTest {
             courseEnrollmentRepository,
             studentRepository,
             applicationPeriods,
-            Mockito.mock(AcademicEligibilityService.class));
+            Mockito.mock(CoursePrerequisiteDecisions.class));
     service =
         new EnrollmentApplicationService(
             applicationRepository,

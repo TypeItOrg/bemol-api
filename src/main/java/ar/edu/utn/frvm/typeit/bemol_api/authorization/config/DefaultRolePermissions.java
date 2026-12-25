@@ -136,6 +136,14 @@ public final class DefaultRolePermissions {
               PermissionCode.COURSE_ENROLLMENT_GRADE_UPDATE,
               PermissionCode.COURSE_ENROLLMENT_GRADE_DELETE,
               PermissionCode.COURSE_ENROLLMENT_GRADE_PUBLISH,
+              PermissionCode.REPORT_OVERVIEW_READ,
+              PermissionCode.REPORT_INSTRUMENTS_READ,
+              PermissionCode.REPORT_TEACHERS_READ,
+              PermissionCode.REPORT_SPACE_RESULTS_READ,
+              PermissionCode.REPORT_STUDENT_HISTORY_READ,
+              PermissionCode.REPORT_APPLICATIONS_READ,
+              PermissionCode.REPORT_DEMOGRAPHICS_READ,
+              PermissionCode.COURSE_ENROLLMENT_PREREQUISITE_OVERRIDE,
               PermissionCode.COURSE_WAITLIST_READ));
 
   public static Set<PermissionCode> institutional(final SystemRoleCode role) {

@@ -6,14 +6,21 @@ import org.jspecify.annotations.Nullable;
 
 @Builder
 @Schema(
-    requiredProperties = {"preferredShift", "allowsImageUse", "isReenrolling", "previousTeacher"})
+    requiredProperties = {
+      "preferredShift",
+      "allowsImageUse",
+      "isReenrolling",
+      "previousTeacher",
+      "mediaConsent"
+    })
 public record PreferenceDto(
     @Schema(nullable = true) @Nullable String preferredShift,
     @Schema(nullable = true) @Nullable Boolean allowsImageUse,
     @Schema(nullable = true) @Nullable Boolean isReenrolling,
-    @Schema(nullable = true) @Nullable String previousTeacher) {
+    @Schema(nullable = true) @Nullable String previousTeacher,
+    @Schema(nullable = true) @Nullable Boolean mediaConsent) {
   public PreferenceDto() {
-    this(null, null, null, null);
+    this(null, null, null, null, null);
   }
 
   public @Nullable String getPreferredShift() {

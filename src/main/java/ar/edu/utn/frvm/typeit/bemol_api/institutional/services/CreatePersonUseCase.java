@@ -74,6 +74,8 @@ public class CreatePersonUseCase {
             .phoneNumber(request.phoneNumber())
             .nationalityCountry(nationalityCountry)
             .birthDate(request.birthDate())
+            .recordedSex(
+                request.recordedSex() == null ? null : request.recordedSex().recordedValue())
             .build();
 
     final var violations = validator.validate(person);
