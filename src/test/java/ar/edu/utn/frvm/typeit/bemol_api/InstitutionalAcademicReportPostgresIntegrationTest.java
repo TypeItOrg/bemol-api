@@ -35,7 +35,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.exceptions.InstrumentNotFoundEx
 import ar.edu.utn.frvm.typeit.bemol_api.academic.exceptions.StudyPlanSpaceNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.exceptions.TrainingPathNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.payloads.AcademicSelectionOptionResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.exceptions.ScopedResourceNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.RevokePersonRoleUseCase;
@@ -73,7 +72,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.SpaceResultCategory;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.DemographicReportException;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicCycleActivityResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ApplicationReportQuery;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ApplicationReportResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.DemographicReportQuery;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentExportQuery;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentExportQuery.View;
@@ -111,18 +109,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
-@AutoConfigureMockMvc(addFilters = false)
 class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   private static final int YEAR = 2026;
 
@@ -137,7 +131,6 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
   @Autowired SpaceResultController spaceReports;
   @Autowired StudentHistoryController studentHistory;
   @Autowired ApplicationReportController applicationReports;
-  @Autowired MockMvc http;
   @Autowired CourseEnrollmentController enrollmentController;
   @Autowired AcademicSelectionOptionsController options;
   @Autowired RevokePersonRoleUseCase revokeRole;
@@ -269,7 +262,9 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
             tuple("Conjunto", "Ciclo básico", 2L),
             tuple("Conjunto", "Ciclo avanzado", 1L),
             tuple("Guitarra", "Profesorado", 1L));
-    assertThat(result.approvedSpaces().stream().mapToLong(item -> item.count()).sum()).isEqualTo(4);
+    assertThat(
+            requireNonNull(result.approvedSpaces()).stream().mapToLong(item -> item.count()).sum())
+        .isEqualTo(4);
   }
 
   @Test
@@ -303,8 +298,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     assertThat(result.teachers())
         .extracting(item -> item.id(), item -> item.count())
         .contains(tuple(teachers.get(0), 0L), tuple(teachers.get(1), 0L));
-    assertThat(result.cycle().students()).isEqualTo(3);
-    assertThat(result.cycle().withdrawn()).isEqualTo(2);
+    assertThat(requireNonNull(result.cycle()).students()).isEqualTo(3);
+    assertThat(requireNonNull(result.cycle()).withdrawn()).isEqualTo(2);
   }
 
   @Test
@@ -497,7 +492,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
               return piano.getId();
             });
 
-    final var rank = controller.get(f.institutionId(), f.yearId(), null).instruments();
+    final var rank =
+        requireNonNull(controller.get(f.institutionId(), f.yearId(), null).instruments());
     final var first =
         controller.instruments(
             f.institutionId(), f.yearId(), f.pathId(), null, null, PageRequest.of(0, 2));
@@ -684,7 +680,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
         .satisfies(level -> assertThat(level.id()).isEqualTo(ids[4]));
     final var dashboard =
         report.execute(f.institutionId(), f.yearId(), AcademicReportSection.APPROVALS);
-    assertThat(dashboard.approvedSpaces().stream().mapToLong(row -> row.count()).sum())
+    assertThat(
+            requireNonNull(dashboard.approvedSpaces()).stream().mapToLong(row -> row.count()).sum())
         .isEqualTo(2);
 
     final var approvals =
@@ -737,11 +734,10 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
             f.yearId(), null, null, null, ids[1], SpaceResultCategory.APPROVED, null);
     assertThatThrownBy(() -> spaceReports.pdf(f.institutionId(), foreign))
         .isInstanceOf(StudyPlanSpaceNotFoundException.class);
-    http.perform(
+    performWithCurrentAuth(
             get(
                     "/api/v1/institutions/{id}/academic-reports/space-results/roster",
                     f.institutionId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("academicYearId", f.yearId().toString())
                 .param("spaceId", ids[0].toString())
                 .param("category", "APPROVED")
@@ -878,7 +874,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     assertThat(data.teacher().count()).isEqualTo(3);
     assertThat(data.enrollments().totalItems()).isEqualTo(3);
     assertThat(data.enrollments().items()).hasSize(1);
-    assertThat(data.selectedClassLabel()).startsWith("Cátedra compartida");
+    assertThat(requireNonNull(data.selectedClass()).academicSpaceName())
+        .startsWith("Cátedra compartida");
     final var unrelatedClass =
         new TeacherReportQuery(
             f.yearId(),
@@ -917,9 +914,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                 requireNonNull(teacherReports.xlsx(f.institutionId(), roster).getBody())))) {
       assertThat(workbook.getSheet("Resultados").getLastRowNum()).isEqualTo(3);
     }
-    http.perform(
+    performWithCurrentAuth(
             get("/api/v1/institutions/{id}/academic-reports/teachers/roster", f.institutionId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("academicYearId", f.yearId().toString())
                 .param("teacherId", fixture[0].toString())
                 .param("classId", fixture[3].toString())
@@ -983,12 +979,11 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     final var grantId = grant(null, PermissionCode.REPORT_DEMOGRAPHICS_READ);
     grant(f.cavPathId(), PermissionCode.REPORT_INSTRUMENTS_READ);
     final var query =
-        new DemographicReportQuery(f.yearId(), null, null, null, null, cutoff, "18-100,9-9");
+        new DemographicReportQuery(f.yearId(), null, null, null, cutoff, "18-100,9-9");
     final var result = requireNonNull(demographics.report(f.institutionId(), query).getBody());
 
     assertThat(result.totalStudents()).isEqualTo(2);
     assertThat(result.ageRanges()).isEqualTo("9-9,18-100");
-    assertThat(result.startDate()).isEqualTo(LocalDate.of(2026, 1, 1));
     assertThat(result.endDate()).isEqualTo(LocalDate.of(2026, 6, 10));
     assertThat(result.groups())
         .filteredOn(group -> group.title().equals("Edad"))
@@ -1016,7 +1011,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                     .containsExactly(tuple("No informado", 2L)));
 
     final var pathQuery =
-        new DemographicReportQuery(f.yearId(), f.pathId(), null, null, null, cutoff, "10-18");
+        new DemographicReportQuery(f.yearId(), f.pathId(), null, null, cutoff, "10-18");
     final var byPath = requireNonNull(demographics.report(f.institutionId(), pathQuery).getBody());
     assertThat(byPath.totalStudents()).isEqualTo(1);
     assertThat(byPath.groups())
@@ -1028,11 +1023,10 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                     .extracting(row -> row.label(), row -> row.students())
                     .contains(tuple("Fuera de los rangos", 1L)));
     final var overlap =
-        new DemographicReportQuery(f.yearId(), null, null, null, null, cutoff, "8-11,11-17");
+        new DemographicReportQuery(f.yearId(), null, null, null, cutoff, "8-11,11-17");
     assertThatThrownBy(() -> demographics.report(f.institutionId(), overlap))
         .isInstanceOf(DemographicReportException.class);
     final var pdf = requireNonNull(demographics.pdf(f.institutionId(), query).getBody());
-    assertThat(pdf.report().filters()).containsEntry("Estudiantes únicos", 2L);
     assertThat(pdf.rows()).contains(List.of("Edad", "9 años", 1L));
     try (final var workbook =
         WorkbookFactory.create(
@@ -1041,9 +1035,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
       assertThat(workbook.getSheet("Resultados").getLastRowNum()).isEqualTo(pdf.rows().size());
     }
 
-    http.perform(
+    performWithCurrentAuth(
             get("/api/v1/institutions/{id}/academic-reports/demographics", f.institutionId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("academicYearId", f.yearId().toString())
                 .param("ageRanges", "9-9")
                 .param("asOf", cutoff.toString()))
@@ -1057,7 +1050,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
             requireNonNull(demographics.report(f.institutionId(), query).getBody()).totalStudents())
         .isEqualTo(1);
     final var denied =
-        new DemographicReportQuery(f.yearId(), f.cavPathId(), null, null, null, cutoff, null);
+        new DemographicReportQuery(f.yearId(), f.cavPathId(), null, null, cutoff, null);
     assertThatThrownBy(() -> demographics.pdf(f.institutionId(), denied))
         .isInstanceOf(TrainingPathNotFoundException.class);
   }
@@ -1115,8 +1108,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
               return level.getId();
             });
     grant(f.pathId(), PermissionCode.REPORT_DEMOGRAPHICS_READ);
-    final var query =
-        new DemographicReportQuery(f.yearId(), null, levelId, null, null, null, "18-100");
+    final var query = new DemographicReportQuery(f.yearId(), null, levelId, null, null, "18-100");
     final var result = requireNonNull(demographics.report(f.institutionId(), query).getBody());
 
     assertThat(result.totalStudents()).isEqualTo(1);
@@ -1157,7 +1149,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                   courseClass(
                       guitar.getCourse().getStudyPlanSpace(),
                       earlier,
-                      guitar.getCourse().getInstrument(),
+                      requireNonNull(guitar.getCourse().getInstrument()),
                       em.createQuery(
                               "SELECT p FROM Person p WHERE p.institution.id = :institution AND p.documentNumber = '00020002'",
                               Person.class)
@@ -1199,9 +1191,8 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                 .items())
         .isEmpty();
 
-    http.perform(
+    performWithCurrentAuth(
             get("/api/v1/institutions/{id}/academic-reports/student-history", institution)
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("studentId", ids[0].toString()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.student.fileNumber").value("00020401"))
@@ -1464,7 +1455,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
         .satisfies(
             row -> {
               assertThat(row.toString())
-                  .contains("Edad · 18", "Imagen y voz · No", "Lectura", "Armonía", "Guitarra");
+                  .contains("Edad: 18", "Imagen y voz: No", "Lectura", "Armonía", "Guitarra");
             });
     try (final var workbook =
         WorkbookFactory.create(
@@ -1478,15 +1469,14 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
           .contains("Lectura", "Armonía", "Guitarra", "\n\n");
       assertThat(rows.getRow(1).getCell(10).getStringCellValue()).isEqualTo("No");
     }
-    http.perform(
+    performWithCurrentAuth(
             get("/api/v1/institutions/{id}/academic-reports/applications", f.institutionId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("academicYearId", f.yearId().toString())
                 .param("asOf", cutoff.toString()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.applications.totalItems").value(1));
     assertThat(yearOptions(PermissionCode.REPORT_APPLICATIONS_READ, null, page).items())
-        .extracting(AcademicSelectionOptionResponse::id)
+        .extracting(option -> option.id())
         .contains(f.yearId());
     assertThatThrownBy(
             () ->
@@ -1499,9 +1489,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     final var all =
         requireNonNull(applicationReports.report(f.institutionId(), query, page).getBody())
             .applications();
-    assertThat(all.items())
-        .extracting(ApplicationReportResponse.Row::id)
-        .containsExactlyInAnyOrder(ids[0], ids[1]);
+    assertThat(all.items()).extracting(row -> row.id()).containsExactlyInAnyOrder(ids[0], ids[1]);
     assertThat(all.items())
         .filteredOn(row -> row.id().equals(ids[1]))
         .singleElement()
@@ -1515,6 +1503,219 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     revokeGrant(restricted);
     assertThatThrownBy(() -> applicationReports.pdf(f.institutionId(), query))
         .isInstanceOf(AccessDeniedException.class);
+  }
+
+  @Test
+  void includesApplicationsSubmittedOutsideTheCycleDates() {
+    final var ids =
+        tx(
+            () -> {
+              final var year = midYearCycle();
+              final var guitar = offeredCourse(f.guitarId());
+              final var level =
+                  persist(AcademicLevel.create(guitar.getStudyPlan(), "Nivel 1", 1, null));
+              final var institution = guitar.getInstitution();
+              final var placement =
+                  placement(guitar.getStudyPlan(), space(institution, "Lectura"), level, 11);
+              final var course =
+                  persist(
+                      Course.create(
+                          institution, placement, year, requireNonNull(guitar.getInstrument())));
+              final var period = reportApplicationPeriod(guitar.getStudyPlan(), year, level);
+              final var early =
+                  submittedApplication(course, period, "00020601", "2026-02-10T15:00:00Z");
+              final var late =
+                  submittedApplication(course, period, "00020602", "2026-07-10T15:00:00Z");
+              return new UUID[] {early, late, level.getId()};
+            });
+    grant(null, PermissionCode.REPORT_APPLICATIONS_READ);
+    final var page = PageRequest.of(0, 10);
+    final var beforeStart =
+        new ApplicationReportQuery(
+            f.yearId(), null, ids[2], null, Instant.parse("2026-02-20T15:00:00Z"));
+    final var afterEnd =
+        new ApplicationReportQuery(
+            f.yearId(), null, ids[2], null, Instant.parse("2026-08-01T15:00:00Z"));
+
+    final var early =
+        requireNonNull(applicationReports.report(f.institutionId(), beforeStart, page).getBody());
+    assertThat(early.applications().items()).extracting(row -> row.id()).containsExactly(ids[0]);
+    assertThat(early.ageDate()).isEqualTo(LocalDate.of(2026, 2, 20));
+    assertThat(early.level()).isEqualTo("Nivel 1 · Plan Profesorado");
+    assertThat(
+            requireNonNull(applicationReports.report(f.institutionId(), afterEnd, page).getBody())
+                .applications()
+                .items())
+        .extracting(row -> row.id())
+        .containsExactlyInAnyOrder(ids[0], ids[1]);
+    assertThat(
+            requireNonNull(
+                    applicationReports
+                        .levels(f.institutionId(), beforeStart, null, null, page)
+                        .getBody())
+                .items())
+        .extracting(level -> level.name())
+        .containsExactly(early.level());
+    final var pdf = requireNonNull(applicationReports.pdf(f.institutionId(), afterEnd).getBody());
+    assertThat(pdf.rows()).hasSize(2);
+    assertThat(pdf.report().filters())
+        .containsEntry("Nivel", early.level())
+        .doesNotContainKey("Desde");
+  }
+
+  @Test
+  void countsStudentsEnrolledBeforeTheCycleStarts() {
+    new TransactionTemplate(transactions)
+        .executeWithoutResult(
+            ignored -> {
+              midYearCycle();
+              final var guitar = classFor(f.guitarId());
+              enrollAt(
+                  student(guitar.getInstitution(), "00020603"),
+                  guitar,
+                  Instant.parse("2026-02-10T15:00:00Z"));
+            });
+    grant(null, PermissionCode.REPORT_DEMOGRAPHICS_READ);
+    final var beforeStart = demographicsAt("2026-02-20T15:00:00Z");
+    final var duringCycle = demographicsAt("2026-04-10T15:00:00Z");
+
+    for (final var query : List.of(beforeStart, duringCycle)) {
+      assertThat(
+              requireNonNull(demographics.report(f.institutionId(), query).getBody())
+                  .totalStudents())
+          .isEqualTo(1);
+      assertThat(
+              requireNonNull(demographics.pdf(f.institutionId(), query).getBody())
+                  .report()
+                  .filters())
+          .containsKey("Hasta")
+          .doesNotContainKey("Desde");
+    }
+  }
+
+  @Test
+  void distinguishesLevelsThatShareTheirNameAcrossPlanVersions() {
+    final var studentId =
+        tx(
+            () -> {
+              final var year = midYearCycle();
+              final var guitar = offeredCourse(f.guitarId());
+              final var plan = guitar.getStudyPlan();
+              final var instrument = requireNonNull(guitar.getInstrument());
+              final var institution = plan.getInstitution();
+              final var second =
+                  persist(
+                      StudyPlan.createVersion(
+                          plan, "Plan Profesorado", LocalDate.of(2026, 1, 1), null, 2));
+              second.activate();
+              final var teacher = persist(InstitutionalTestData.person(institution, "00020604"));
+              final var student = student(institution, "00020605");
+              for (final var version : List.of(plan, second)) {
+                final var level = persist(AcademicLevel.create(version, "Nivel 1", 1, null));
+                final var space = space(institution, "Lectura " + version.getVersionNumber());
+                final var courseClass =
+                    courseClass(placement(version, space, level, 11), year, instrument, teacher);
+                finish(student, courseClass, AcademicEnrollmentStatus.PASSED);
+              }
+              return student.getId();
+            });
+    grant(
+        null,
+        PermissionCode.REPORT_DEMOGRAPHICS_READ,
+        PermissionCode.REPORT_STUDENT_HISTORY_READ,
+        PermissionCode.REPORT_SPACE_RESULTS_READ);
+    final var page = PageRequest.of(0, 10);
+    final var expected =
+        List.of("Nivel 1 · Plan Profesorado", "Nivel 1 · Versión 2 · Plan Profesorado");
+
+    final var demographicLevels =
+        demographics.levels(f.institutionId(), f.yearId(), null, null, null, page).items();
+    assertThat(demographicLevels)
+        .extracting(option -> option.name())
+        .containsExactlyInAnyOrderElementsOf(expected);
+    final var selected = demographicLevels.getFirst();
+    final var query = new DemographicReportQuery(f.yearId(), null, selected.id(), null, null, null);
+    assertThat(requireNonNull(demographics.report(f.institutionId(), query).getBody()).level())
+        .isEqualTo(selected.name());
+
+    final var history = new StudentHistoryQuery(studentId, null, null, null, null, null);
+    assertThat(
+            requireNonNull(
+                    studentHistory
+                        .options(f.institutionId(), history, Kind.LEVEL, null, null, page)
+                        .getBody())
+                .items())
+        .extracting(option -> option.name())
+        .containsExactlyElementsOf(expected);
+
+    final var results = new SpaceResultQuery(f.yearId(), null, null, null, null, null, null);
+    assertThat(spaceReports.levels(f.institutionId(), results, page).items())
+        .extracting(option -> option.name())
+        .containsExactlyInAnyOrderElementsOf(expected);
+    final var byLevel =
+        new SpaceResultQuery(f.yearId(), null, null, selected.id(), null, null, null);
+    assertThat(
+            requireNonNull(spaceReports.pdf(f.institutionId(), byLevel).getBody())
+                .report()
+                .filters())
+        .containsEntry("Nivel", selected.name());
+  }
+
+  @Test
+  void ignoresTheRequestedSortInTheStudentHistory() throws Exception {
+    final var studentId =
+        tx(
+            () -> {
+              final var guitar = classFor(f.guitarId());
+              final var student = student(guitar.getInstitution(), "00020606");
+              finish(student, guitar, AcademicEnrollmentStatus.PASSED);
+              return student.getId();
+            });
+    grant(null, PermissionCode.REPORT_STUDENT_HISTORY_READ);
+    final var root = "/api/v1/institutions/{id}/academic-reports/student-history";
+
+    for (final var path : List.of(root, root + "/students", root + "/options")) {
+      performWithCurrentAuth(
+              get(path, f.institutionId())
+                  .param("studentId", studentId.toString())
+                  .param("kind", "PLAN")
+                  .param("sort", "foo"))
+          .andExpect(status().isOk());
+    }
+  }
+
+  private AcademicYear midYearCycle() {
+    final var year = em.find(AcademicYear.class, f.yearId());
+    year.update(
+        YEAR, LocalDate.of(YEAR, 3, 1), LocalDate.of(YEAR, 6, 30), LocalDate.of(YEAR, 1, 1));
+    year.transitionTo(AcademicYearStatus.ACTIVE);
+    em.flush();
+    return year;
+  }
+
+  private UUID submittedApplication(
+      final Course course,
+      final EnrollmentPeriod period,
+      final String document,
+      final String submittedAt) {
+    final var institution = course.getInstitution();
+    final var application =
+        persist(
+            EnrollmentApplication.createForTrainingPath(
+                institution,
+                persist(InstitutionalTestData.person(institution, document)),
+                course.getStudyPlan().getTrainingPath(),
+                course.getAcademicYear(),
+                period));
+    application.addCourseSelection(
+        persist(EnrollmentApplicationCourse.create(institution, application, course, null)));
+    application.submit();
+    recordReportSubmission(application, submittedAt);
+    return application.getId();
+  }
+
+  private DemographicReportQuery demographicsAt(final String cutoff) {
+    return new DemographicReportQuery(f.yearId(), null, null, null, Instant.parse(cutoff), null);
   }
 
   private EnrollmentPeriod reportApplicationPeriod(
@@ -1599,7 +1800,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
                             "árpa",
                             PageRequest.of(page, 10))
                         .items())
-            .flatMap(List::stream)
+            .flatMap(items -> items.stream())
             .map(row -> row.instrumentName())
             .toList();
     final var pdf = requireNonNull(export.pdfData(f.institutionId(), summary).getBody());
@@ -1693,11 +1894,10 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
     assertThat(pdf.rows())
         .singleElement()
         .satisfies(row -> assertThat(row.getLast()).isEqualTo("Aprobado"));
-    http.perform(
+    performWithCurrentAuth(
             get(
                     "/api/v1/institutions/{id}/academic-reports/instruments/export/pdf-data",
                     f.institutionId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("academicYearId", f.yearId().toString())
                 .param("trainingPathId", f.pathId().toString())
                 .param("instrumentId", f.guitarId().toString())
@@ -1808,7 +2008,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
             null,
             null,
             PageRequest.of(0, 1));
-    assertThat(roster.selectedClassLabel()).isEqualTo("Guitarra grupal · Clase 1");
+    assertThat(requireNonNull(roster.selectedClass()).courseClassLabel()).isEqualTo("Clase 1");
     assertThat(roster.enrollments().items()).hasSize(1);
     assertThat(roster.enrollments().totalItems()).isEqualTo(3);
     assertThat(roster.instrument().totalStudents()).isEqualTo(5);
@@ -2034,12 +2234,20 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
 
   private StudyPlanSpace placement(
       final StudyPlan plan, final AcademicSpace space, final int order) {
+    return placement(plan, space, null, order);
+  }
+
+  private StudyPlanSpace placement(
+      final StudyPlan plan,
+      final AcademicSpace space,
+      final @Nullable AcademicLevel level,
+      final int order) {
     return persist(
         StudyPlanSpace.create(
             plan.getInstitution(),
             plan,
             space,
-            null,
+            level,
             RequirementType.REQUIRED,
             order,
             ApprovalMode.PROMOTION));
@@ -2171,14 +2379,7 @@ class InstitutionalAcademicReportPostgresIntegrationTest extends DatabaseMigrati
   }
 
   private void authenticate() {
-    final var principal =
-        JwtAuthenticatedUser.builder()
-            .userId(UUID.randomUUID())
-            .personId(f.readerId())
-            .institutionId(f.institutionId())
-            .build();
-    SecurityContextHolder.getContext()
-        .setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()));
+    authenticateInstitutionalSession(f.institutionId(), f.readerId(), "00019001");
   }
 
   private <T> T tx(final Supplier<T> action) {

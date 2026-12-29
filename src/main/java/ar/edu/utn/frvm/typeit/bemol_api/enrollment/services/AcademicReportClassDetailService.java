@@ -13,6 +13,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.InstitutionalAcade
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentReportClassResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentReportEnrollmentResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentReportScheduleResponse;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ReportSelectedClassResponse;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -41,7 +42,7 @@ class AcademicReportClassDetailService {
 
   record Roster(
       PaginatedResponse<InstrumentReportEnrollmentResponse> enrollments,
-      @Nullable String selectedClassLabel) {}
+      @Nullable ReportSelectedClassResponse selectedClass) {}
 
   Roster roster(
       final Scope scope,
@@ -49,7 +50,7 @@ class AcademicReportClassDetailService {
       final @Nullable CourseEnrollmentStatus status,
       final @Nullable AcademicEnrollmentStatus academicStatus,
       final Pageable pageable) {
-    final var selectedClassLabel = resolveClassLabel(scope, classId);
+    final var selectedClass = resolveClass(scope, classId);
     final var page =
         reports.findReportEnrollments(
             scope.institutionId(),
@@ -80,7 +81,7 @@ class AcademicReportClassDetailService {
                 InstrumentReportEnrollmentResponse.from(
                     enrollment, schedulesByEnrollment.getOrDefault(enrollment.getId(), List.of())));
 
-    return new Roster(PaginatedResponse.from(rows), selectedClassLabel);
+    return new Roster(PaginatedResponse.from(rows), selectedClass);
   }
 
   PaginatedResponse<InstrumentReportClassResponse> classes(
@@ -104,7 +105,7 @@ class AcademicReportClassDetailService {
           page.getTotalPages());
     }
 
-    final var ids = page.getContent().stream().map(CourseClass::getId).toList();
+    final var ids = page.getContent().stream().map(courseClass -> courseClass.getId()).toList();
     final var teachersByClass =
         teachers.findByCourseClass_IdIn(ids).stream()
             .collect(
@@ -119,9 +120,7 @@ class AcademicReportClassDetailService {
     final var counts =
         reports.countEffectiveStudentsByClass(scope.institutionId(), ids).stream()
             .collect(
-                Collectors.toMap(
-                    InstitutionalAcademicReportRepository.ClassStudentCount::getClassId,
-                    InstitutionalAcademicReportRepository.ClassStudentCount::getStudentCount));
+                Collectors.toMap(count -> count.getClassId(), count -> count.getStudentCount()));
     final var capacityByClass =
         capacity.readClassCapacity(scope.institutionId(), page.getContent());
 
@@ -137,27 +136,26 @@ class AcademicReportClassDetailService {
                     capacityByClass.getOrDefault(courseClass.getId(), List.of()))));
   }
 
-  private @Nullable String resolveClassLabel(final Scope scope, final @Nullable UUID classId) {
+  private @Nullable ReportSelectedClassResponse resolveClass(
+      final Scope scope, final @Nullable UUID classId) {
     if (classId == null) {
       return null;
     }
 
-    final var courseClass =
-        reports
-            .findReportClasses(
-                scope.institutionId(),
-                scope.academicYearId(),
-                scope.instrumentId(),
-                scope.teacherId(),
-                classId,
-                scope.allPaths(),
-                scope.paths(),
-                PageRequest.of(0, 1))
-            .stream()
-            .findFirst()
-            .orElseThrow(ScopedResourceNotFoundException::new);
-
-    return courseClass.getCourse().getAcademicSpace().getName() + " · " + courseClass.displayName();
+    return reports
+        .findReportClasses(
+            scope.institutionId(),
+            scope.academicYearId(),
+            scope.instrumentId(),
+            scope.teacherId(),
+            classId,
+            scope.allPaths(),
+            scope.paths(),
+            PageRequest.of(0, 1))
+        .stream()
+        .findFirst()
+        .map(ReportSelectedClassResponse::from)
+        .orElseThrow(ScopedResourceNotFoundException::new);
   }
 
   private InstrumentReportClassResponse classResponse(
@@ -201,7 +199,7 @@ class AcademicReportClassDetailService {
       return InstrumentReportClassResponse.Availability.NO_SCHEDULE;
     }
 
-    return days.stream().anyMatch(CourseClassDayCapacity::hasCapacity)
+    return days.stream().anyMatch(day -> day.hasCapacity())
         ? InstrumentReportClassResponse.Availability.AVAILABLE
         : InstrumentReportClassResponse.Availability.FULL;
   }

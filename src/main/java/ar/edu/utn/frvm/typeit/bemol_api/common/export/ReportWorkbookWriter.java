@@ -1,10 +1,13 @@
 package ar.edu.utn.frvm.typeit.bemol_api.common.export;
 
+import static ar.edu.utn.frvm.typeit.bemol_api.common.time.BusinessDateProvider.BUSINESS_ZONE;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -89,8 +92,8 @@ public class ReportWorkbookWriter {
     title.setCellValue(report.title());
     title.setCellStyle(styles.heading());
     final var cutoff = sheet.createRow(1);
-    setValue(cutoff.createCell(0), "Fecha de corte (UTC)", styles);
-    setValue(cutoff.createCell(1), report.cutoffUtc(), styles);
+    setValue(cutoff.createCell(0), "Fecha de corte", styles);
+    setValue(cutoff.createCell(1), businessTime(report.cutoffUtc()), styles);
     final var total = sheet.createRow(2);
     setValue(total.createCell(0), "Filas", styles);
     setValue(total.createCell(1), report.totalRows(), styles);
@@ -103,6 +106,10 @@ public class ReportWorkbookWriter {
               setValue(row.createCell(0), label, styles);
               setValue(row.createCell(1), value, styles);
             });
+  }
+
+  private static LocalDateTime businessTime(final LocalDateTime utc) {
+    return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(BUSINESS_ZONE).toLocalDateTime();
   }
 
   private void writeRow(final Row row, final List<Object> values, final Styles styles) {

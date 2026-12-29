@@ -49,7 +49,7 @@ final class DemographicReportCounts {
 
   List<Group> groups(final List<DemographicAgeRange> ranges) {
     final var ageOrder =
-        new java.util.ArrayList<>(ranges.stream().map(DemographicAgeRange::label).toList());
+        new java.util.ArrayList<>(ranges.stream().map(range -> range.label()).toList());
     ageOrder.addAll(List.of(OUTSIDE, UNCONFIGURED, UNKNOWN));
 
     return List.of(
@@ -76,7 +76,7 @@ final class DemographicReportCounts {
         title,
         order.stream()
             .filter(counts::containsKey)
-            .map(label -> new Count(label, counts.get(label).size()))
+            .map(label -> new Count(label, counts.getOrDefault(label, Set.of()).size()))
             .toList());
   }
 
@@ -114,7 +114,7 @@ final class DemographicReportCounts {
     return ranges.stream()
         .filter(range -> range.includes(age))
         .findFirst()
-        .map(DemographicAgeRange::label)
+        .map(range -> range.label())
         .orElse(OUTSIDE);
   }
 }

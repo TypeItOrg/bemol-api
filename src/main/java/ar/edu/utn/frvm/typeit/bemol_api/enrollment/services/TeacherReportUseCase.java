@@ -57,9 +57,12 @@ public class TeacherReportUseCase {
     final var teacher = selectedTeacher(scope);
     final var roster =
         detail.roster(
-            scope, query.classId(), query.status(), query.academicStatus(), unsorted(page));
-    return new TeacherReportDetailResponse(
-        teacher, roster.enrollments(), roster.selectedClassLabel());
+            scope,
+            query.classId(),
+            query.status(),
+            query.academicStatus(),
+            ReportPages.unsorted(page));
+    return new TeacherReportDetailResponse(teacher, roster.enrollments(), roster.selectedClass());
   }
 
   @Transactional(readOnly = true)
@@ -67,7 +70,7 @@ public class TeacherReportUseCase {
       final UUID institutionId, final TeacherReportQuery query, final Pageable page) {
     final var scope = scope(institutionId, query);
     selectedTeacher(scope);
-    return detail.classes(scope, unsorted(page));
+    return detail.classes(scope, ReportPages.unsorted(page));
   }
 
   private Page<TeacherStudentCountResponse> teachers(
@@ -81,7 +84,7 @@ public class TeacherReportUseCase {
         scope.paths(),
         scope.teacherId(),
         search,
-        unsorted(page));
+        ReportPages.unsorted(page));
   }
 
   private TeacherStudentCountResponse selectedTeacher(
@@ -92,10 +95,6 @@ public class TeacherReportUseCase {
     return teachers(scope, null, PageRequest.of(0, 1)).stream()
         .findFirst()
         .orElseThrow(ScopedResourceNotFoundException::new);
-  }
-
-  private Pageable unsorted(final Pageable page) {
-    return PageRequest.of(page.getPageNumber(), page.getPageSize());
   }
 
   private AcademicReportClassDetailService.Scope scope(

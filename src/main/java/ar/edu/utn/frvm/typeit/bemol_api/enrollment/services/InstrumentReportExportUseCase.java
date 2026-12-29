@@ -34,6 +34,7 @@ public class InstrumentReportExportUseCase {
   private final InstrumentReportUseCase reports;
   private final InstrumentExportMetadata metadata;
   private final ReportWorkbookWriter workbook;
+  private final ReportPdfDataFactory pdfData;
   private final Clock clock;
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -45,7 +46,7 @@ public class InstrumentReportExportUseCase {
 
     final var rows = new ArrayList<List<Object>>();
     source.readRows().accept(rows::add);
-    return new ReportExport.PdfData(source.report(), rows);
+    return pdfData.create(institutionId, source.report(), rows);
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -120,7 +121,7 @@ public class InstrumentReportExportUseCase {
 
     return new Source(
         report(
-            "Instrumentos · Clases y disponibilidad",
+            "Clases y disponibilidad por instrumento",
             "instrumentos-clases",
             cutoff,
             filters,
@@ -143,7 +144,7 @@ public class InstrumentReportExportUseCase {
             query.academicStatus(),
             PageRequest.of(0, BATCH_SIZE));
     final var filters = metadata.detailFilters(institutionId, query, first.instrument());
-    filters.put("Clase", first.selectedClassLabel() == null ? "Todas" : first.selectedClassLabel());
+    filters.put("Clase", InstrumentExportRows.selectedClass(first.selectedClass()));
     filters.put(
         "Estado",
         query.status() == null
@@ -158,7 +159,7 @@ public class InstrumentReportExportUseCase {
 
     return new Source(
         report(
-            "Instrumentos · Nómina",
+            "Nómina por instrumento",
             "instrumentos-nomina",
             cutoff,
             filters,

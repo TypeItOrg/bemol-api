@@ -49,7 +49,7 @@ public interface DemographicReportRepository extends Repository<AcademicLevel, U
           AND (c.deleted_at IS NULL OR c.deleted_at >= :asOf)
           AND (:allPaths OR c.training_path_id IN (:paths))
           AND (CAST(:levelId AS uuid) IS NULL OR c.academic_level_id = :levelId)
-          AND ce.enrolled_at >= :start AND ce.enrolled_at < :asOf
+          AND ce.enrolled_at < :asOf
           AND COALESCE(history.new_status, CASE
             WHEN ce.withdrawn_at >= :asOf THEN 'ENROLLED'
             ELSE ce.status
@@ -114,7 +114,6 @@ public interface DemographicReportRepository extends Repository<AcademicLevel, U
       boolean allPaths,
       Set<UUID> paths,
       @Nullable UUID levelId,
-      Instant start,
       Instant asOf);
 
   @EntityGraph(attributePaths = {"studyPlan.trainingPath"})

@@ -14,8 +14,11 @@ public record ReportExport(
     List<String> columns,
     long totalRows) {
 
-  @Schema(requiredProperties = {"report", "rows"})
-  public record PdfData(ReportExport report, List<List<Object>> rows) {}
+  @Schema(requiredProperties = {"institution", "report", "rows"})
+  public record PdfData(Institution institution, ReportExport report, List<List<Object>> rows) {}
+
+  @Schema(requiredProperties = {"name", "address", "phone", "email"})
+  public record Institution(String name, String address, String phone, String email) {}
 
   public record Workbook(String fileName, byte[] bytes) {}
 }

@@ -32,6 +32,7 @@ public class StudentHistoryExportUseCase {
 
   private final StudentHistoryUseCase history;
   private final ReportWorkbookWriter workbook;
+  private final ReportPdfDataFactory pdfData;
   private final Clock clock;
 
   public ReportExport.PdfData pdf(final UUID institutionId, final StudentHistoryQuery query) {
@@ -41,7 +42,7 @@ public class StudentHistoryExportUseCase {
     }
     final var rows = new ArrayList<List<Object>>();
     source.readRows().accept(rows::add);
-    return new ReportExport.PdfData(source.report(), rows);
+    return pdfData.create(institutionId, source.report(), rows);
   }
 
   public ReportExport.Workbook xlsx(final UUID institutionId, final StudentHistoryQuery query) {
@@ -109,9 +110,9 @@ public class StudentHistoryExportUseCase {
   private static List<Object> cells(final Achievement row) {
     return List.of(
         row.spaceName(),
-        row.studyPlanName() + " · v" + row.studyPlanVersion(),
+        InstrumentExportRows.plan(row.studyPlanName(), row.studyPlanVersion()),
         row.trainingPathName(),
-        row.academicLevelNumber() == null ? "Sin nivel" : row.academicLevelNumber(),
+        row.academicLevelName() == null ? "Sin nivel" : row.academicLevelName(),
         row.academicYear(),
         InstrumentExportRows.result(row.academicStatus()));
   }

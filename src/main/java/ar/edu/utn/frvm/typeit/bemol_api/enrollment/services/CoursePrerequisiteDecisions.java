@@ -67,7 +67,7 @@ public class CoursePrerequisiteDecisions {
                   .prerequisiteIds()
                   .equals(
                       saved.getRequirements().stream()
-                          .map(AcademicRequirementResponse::prerequisiteId)
+                          .map(requirement -> requirement.prerequisiteId())
                           .collect(Collectors.toSet()))) {
             throw conflict();
           }

@@ -5,11 +5,13 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.CourseEnrollmentStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentEnrollmentCountResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentReportClassResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.InstrumentReportEnrollmentResponse;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ReportSelectedClassResponse;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 final class InstrumentExportRows {
   static final List<String> SUMMARY =
@@ -34,7 +36,8 @@ final class InstrumentExportRows {
 
   static List<Object> courseClass(final InstrumentReportClassResponse row) {
     final var cells = new ArrayList<>(teacherClass(row));
-    final var vacancies = row.days().stream().map(InstrumentExportRows::vacancies).toList();
+    final var vacancies =
+        row.days().stream().map(day -> vacancies(day, row.days().size() > 1)).toList();
     cells.add(vacancies.isEmpty() ? "Sin cupos vacantes" : String.join("\n\n", vacancies));
     return cells;
   }
@@ -78,11 +81,17 @@ final class InstrumentExportRows {
 
     return List.of(
         row.studentName(),
-        row.academicSpaceName() + " · " + row.courseClassLabel(),
+        row.academicSpaceName() + "\n" + row.courseClassLabel(),
         plan(row.trainingPathName(), row.studyPlanName(), row.studyPlanVersion()),
         row.academicLevelName() == null ? "Sin nivel" : row.academicLevelName(),
         schedules.isEmpty() ? "Sin horarios" : String.join("\n\n", schedules),
         situation);
+  }
+
+  static String selectedClass(final @Nullable ReportSelectedClassResponse selected) {
+    return selected == null
+        ? "Todas"
+        : selected.academicSpaceName() + " · " + selected.courseClassLabel();
   }
 
   static String status(final CourseEnrollmentStatus status) {
@@ -106,14 +115,24 @@ final class InstrumentExportRows {
     };
   }
 
-  private static String vacancies(final InstrumentReportClassResponse.Day day) {
-    final var capacity = day.capacity() == null ? "Cupo indefinido" : day.capacity() + " cupos";
-    final var remaining = day.remaining() == null ? "" : " · " + day.remaining() + " restantes";
-    return capacity + " · " + day.occupied() + " ocupados" + remaining;
+  private static String vacancies(
+      final InstrumentReportClassResponse.Day day, final boolean severalDays) {
+    final var available =
+        day.capacity() == null || day.remaining() == null
+            ? "Cupo indefinido"
+            : day.remaining() + " de " + day.capacity();
+    return available
+        + "\n"
+        + (severalDays ? day(day.dayOfWeek().name()) + " · " : "")
+        + day.occupied()
+        + (day.occupied() == 1 ? " ocupado" : " ocupados");
   }
 
   private static String plan(final String path, final String plan, final int version) {
-    final var name = plan.equals(path) ? path : path + " · " + plan;
+    return plan(plan.contains(path) ? plan : path + " · " + plan, version);
+  }
+
+  static String plan(final String name, final int version) {
     return version <= 1 ? name : name + " · Versión " + version;
   }
 

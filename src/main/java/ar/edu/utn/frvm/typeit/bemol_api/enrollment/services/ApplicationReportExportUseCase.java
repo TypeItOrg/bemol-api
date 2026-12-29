@@ -1,5 +1,7 @@
 package ar.edu.utn.frvm.typeit.bemol_api.enrollment.services;
 
+import static ar.edu.utn.frvm.typeit.bemol_api.common.time.BusinessDateProvider.BUSINESS_ZONE;
+
 import ar.edu.utn.frvm.typeit.bemol_api.common.export.ReportExport;
 import ar.edu.utn.frvm.typeit.bemol_api.common.export.ReportWorkbookWriter;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EnrollmentApplicationStatus;
@@ -51,10 +53,11 @@ public class ApplicationReportExportUseCase {
           "Datos personales",
           "Inscripción",
           "Turno y autorización",
-          "Nivel y espacio");
+          "Espacios curriculares");
 
   private final ApplicationReportUseCase applications;
   private final ReportWorkbookWriter workbook;
+  private final ReportPdfDataFactory pdfData;
 
   public ReportExport.PdfData pdf(final UUID institutionId, final ApplicationReportQuery query) {
     final var source =
@@ -67,7 +70,7 @@ public class ApplicationReportExportUseCase {
             EnrollmentMessages.REPORT_PDF_ROW_LIMIT);
     final var rows = new ArrayList<List<Object>>();
     source.read().accept(rows::add);
-    return new ReportExport.PdfData(source.report(), rows);
+    return pdfData.create(institutionId, source.report(), rows);
   }
 
   public ReportExport.Workbook xlsx(final UUID institutionId, final ApplicationReportQuery query) {
@@ -105,10 +108,7 @@ public class ApplicationReportExportUseCase {
     final var filters = new LinkedHashMap<String, Object>();
     filters.put("Ciclo lectivo", first.year());
     filters.put("Edad al", first.ageDate());
-    if (first.startDate() != null) {
-      filters.put("Desde", first.startDate());
-    }
-    filters.put("Hasta", first.endDate());
+    filters.put("Hasta", first.asOf().atZone(BUSINESS_ZONE).toLocalDate());
     filters.put("Trayecto", first.trainingPath());
     filters.put("Nivel", first.level());
     filters.put(
@@ -155,20 +155,20 @@ public class ApplicationReportExportUseCase {
   private static List<Object> pdfCells(final Row row) {
     return List.of(
         row.lastName() + ", " + row.firstName() + "\nDNI " + row.documentNumber(),
-        "Edad · "
+        "Edad: "
             + orUnknown(row.age())
-            + "\nSexo · "
+            + "\nSexo: "
             + sex(row.recordedSex())
-            + "\nNacionalidad · "
+            + "\nNacionalidad: "
             + orUnknown(row.nationality())
-            + "\nSecundario completo · "
+            + "\nSecundario completo: "
             + answer(row.secondaryCompleted()),
         row.trainingPath() + "\n" + status(row.status()),
-        "Turno preferido · "
+        "Turno preferido: "
             + orUnknown(row.preferredShift())
-            + "\nImagen y voz · "
+            + "\nImagen y voz: "
             + answer(row.mediaConsent()),
-        associations(row));
+        spaces(row));
   }
 
   private static String associations(final Row row) {
@@ -187,6 +187,21 @@ public class ApplicationReportExportUseCase {
                     + " · v"
                     + entry.planVersion()
                     + ")")
+        .collect(Collectors.joining("\n\n"));
+  }
+
+  // The training path already heads the row, so each space only adds its level.
+  private static String spaces(final Row row) {
+    if (row.associations().isEmpty()) {
+      return "Sin espacios asociados";
+    }
+    return row.associations().stream()
+        .map(
+            entry ->
+                entry.spaceName()
+                    + (entry.instrumentName() == null ? "" : " · " + entry.instrumentName())
+                    + "\n"
+                    + (entry.levelName() == null ? "Sin nivel" : entry.levelName()))
         .collect(Collectors.joining("\n\n"));
   }
 
@@ -211,8 +226,8 @@ public class ApplicationReportExportUseCase {
   private static String status(final EnrollmentApplicationStatus status) {
     return switch (status) {
       case SUBMITTED -> "Enviada";
-      case PROVISIONALLY_APPROVED -> "Aprobada provisoriamente";
-      case APPROVED -> "Aprobada";
+      case PROVISIONALLY_APPROVED -> "Admitida provisoriamente";
+      case APPROVED -> "Confirmada definitivamente";
       case REJECTED -> "Rechazada";
       case DRAFT -> "Borrador";
       case CANCELLED -> "Cancelada";

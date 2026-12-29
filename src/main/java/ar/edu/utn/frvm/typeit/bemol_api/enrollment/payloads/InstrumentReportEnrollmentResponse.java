@@ -42,7 +42,7 @@ public record InstrumentReportEnrollmentResponse(
 
     return new InstrumentReportEnrollmentResponse(
         enrollment.getId(),
-        person.getFirstName() + " " + person.getLastName(),
+        person.getLastName() + ", " + person.getFirstName(),
         metadata.academicSpaceName(),
         enrollment.getCourseClass().displayName(),
         metadata.academicLevelName(),

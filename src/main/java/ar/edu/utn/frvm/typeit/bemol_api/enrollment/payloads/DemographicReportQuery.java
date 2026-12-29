@@ -11,7 +11,6 @@ public record DemographicReportQuery(
     @NotNull UUID academicYearId,
     @Nullable UUID trainingPathId,
     @Nullable UUID levelId,
-    @Nullable LocalDate startDate,
     @Nullable LocalDate endDate,
     @Nullable Instant asOf,
     @Size(max = 2048) @Nullable String ageRanges) {}

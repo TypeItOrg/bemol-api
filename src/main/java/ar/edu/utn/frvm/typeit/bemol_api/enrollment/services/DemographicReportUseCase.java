@@ -57,7 +57,7 @@ public class DemographicReportUseCase {
             ? "Todos"
             : levelPage(institutionId, scope, query.levelId(), null, PageRequest.of(0, 1)).stream()
                 .findFirst()
-                .map(this::levelName)
+                .map(ReportLevelLabel::of)
                 .orElseThrow(AcademicLevelNotFoundException::new);
 
     final var population =
@@ -67,17 +67,15 @@ public class DemographicReportUseCase {
             scope.allPaths(),
             scope.paths(),
             query.levelId(),
-            period.startsAt(),
             period.asOf());
     final var counts = new DemographicReportCounts(population, ranges, period.endDate());
     return new DemographicReportResponse(
         scope.year().getYear(),
         scope.pathName(),
         level,
-        period.startDate(),
         period.endDate(),
         period.asOf(),
-        ranges.stream().map(DemographicAgeRange::parameter).collect(Collectors.joining(",")),
+        ranges.stream().map(range -> range.parameter()).collect(Collectors.joining(",")),
         counts.total(),
         counts.groups(ranges));
   }
@@ -97,7 +95,7 @@ public class DemographicReportUseCase {
                 level ->
                     new AcademicSelectionOptionResponse(
                         level.getId(),
-                        levelName(level),
+                        ReportLevelLabel.of(level),
                         null,
                         null,
                         null,
@@ -120,11 +118,7 @@ public class DemographicReportUseCase {
         scope.paths(),
         levelId,
         search,
-        PageRequest.of(page.getPageNumber(), page.getPageSize()));
-  }
-
-  private String levelName(final AcademicLevel level) {
-    return level.getName() + " · " + level.getStudyPlan().getTrainingPath().getName();
+        ReportPages.unsorted(page));
   }
 
   private Scope scope(final UUID institutionId, final UUID yearId, final @Nullable UUID pathId) {

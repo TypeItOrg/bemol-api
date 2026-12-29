@@ -5,8 +5,8 @@ public final class DemographicReportMessages {
       "Ingresá rangos de edad con límites enteros, desde el menor hasta el mayor.";
   public static final String DEMOGRAPHIC_AGE_RANGE_OVERLAP =
       "Los rangos de edad no pueden superponerse.";
-  public static final String DEMOGRAPHIC_DATES_REQUIRED =
-      "Completá las fechas del período que aún no están configuradas para el ciclo.";
+  public static final String DEMOGRAPHIC_END_DATE_REQUIRED =
+      "Completá la fecha de fin, que aún no está configurada para el ciclo.";
   public static final String DEMOGRAPHIC_PERIOD_INVALID =
       "El período solicitado no corresponde al ciclo lectivo.";
   public static final String DEMOGRAPHIC_YEAR_PLANNED =

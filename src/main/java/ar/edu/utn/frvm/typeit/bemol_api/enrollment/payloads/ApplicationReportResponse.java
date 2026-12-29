@@ -10,23 +10,11 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-@Schema(
-    requiredProperties = {
-      "year",
-      "asOf",
-      "ageDate",
-      "startDate",
-      "endDate",
-      "trainingPath",
-      "level",
-      "applications"
-    })
+@Schema(requiredProperties = {"year", "asOf", "ageDate", "trainingPath", "level", "applications"})
 public record ApplicationReportResponse(
     int year,
     Instant asOf,
     LocalDate ageDate,
-    @Schema(nullable = true) @Nullable LocalDate startDate,
-    LocalDate endDate,
     String trainingPath,
     String level,
     PaginatedResponse<Row> applications) {

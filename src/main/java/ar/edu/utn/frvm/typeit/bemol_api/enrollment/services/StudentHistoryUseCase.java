@@ -36,11 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class StudentHistoryUseCase {
   private static final Set<UUID> UNRESTRICTED = Set.of(new UUID(0, 0));
   private static final List<String> PASSING =
-      AcademicEvidence.PASSING_RESULTS.stream().map(Enum::name).toList();
+      AcademicEvidence.PASSING_RESULTS.stream().map(status -> status.name()).toList();
   private static final List<String> EFFECTIVE =
-      AcademicEvidence.EFFECTIVE_ENROLLMENTS.stream().map(Enum::name).toList();
+      AcademicEvidence.EFFECTIVE_ENROLLMENTS.stream().map(status -> status.name()).toList();
   private static final List<String> ACHIEVEMENTS =
-      AcademicEvidence.ACHIEVEMENTS.stream().map(Enum::name).toList();
+      AcademicEvidence.ACHIEVEMENTS.stream().map(status -> status.name()).toList();
 
   private final ScopedAuthorizationService authorization;
   private final TrainingPathRepository paths;
@@ -69,7 +69,7 @@ public class StudentHistoryUseCase {
             PASSING,
             EFFECTIVE,
             ACHIEVEMENTS,
-            page);
+            ReportPages.unsorted(page));
     return new StudentHistoryResponse(
         student,
         PaginatedResponse.from(
@@ -109,7 +109,7 @@ public class StudentHistoryUseCase {
             kind.name(),
             optionId,
             normalize(search),
-            page);
+            ReportPages.unsorted(page));
     return PaginatedResponse.from(
         rows.map(row -> new StudentHistoryOption(row.getId(), row.getName())));
   }
@@ -127,7 +127,12 @@ public class StudentHistoryUseCase {
       final Pageable page) {
     return history
         .students(
-            scope.institutionId(), scope.allPaths(), scope.paths(), id, normalize(search), page)
+            scope.institutionId(),
+            scope.allPaths(),
+            scope.paths(),
+            id,
+            normalize(search),
+            ReportPages.unsorted(page))
         .map(
             row ->
                 new Student(

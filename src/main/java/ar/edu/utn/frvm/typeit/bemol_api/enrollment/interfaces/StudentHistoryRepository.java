@@ -129,8 +129,16 @@ public interface StudentHistoryRepository extends Repository<CourseEnrollment, U
           + """
       CROSS JOIN LATERAL (VALUES
         ('PATH', path.training_path_id, path.name),
-        ('PLAN', plan.study_plan_id, concat(plan.name, ' · v', plan.version_number, ' · ', path.name)),
-        ('LEVEL', level.academic_level_id, concat(level.name, ' · ', plan.name)),
+        ('PLAN', plan.study_plan_id,
+      """
+          + ReportLevelSql.PLAN
+          + """
+        ),
+        ('LEVEL', level.academic_level_id,
+      """
+          + ReportLevelSql.LABEL
+          + """
+        ),
         ('YEAR', cy.academic_year_id, cast(cy.year as text))
       ) option(kind, id, name)
       """

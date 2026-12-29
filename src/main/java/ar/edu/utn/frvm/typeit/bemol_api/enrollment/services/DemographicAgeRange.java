@@ -32,7 +32,7 @@ record DemographicAgeRange(int from, int to) {
       ranges.add(new DemographicAgeRange(from, to));
     }
 
-    ranges.sort(Comparator.comparingInt(DemographicAgeRange::from));
+    ranges.sort(Comparator.comparingInt(range -> range.from()));
     for (int index = 1; index < ranges.size(); index++) {
       if (ranges.get(index).from() <= ranges.get(index - 1).to()) {
         throw new DemographicReportException(

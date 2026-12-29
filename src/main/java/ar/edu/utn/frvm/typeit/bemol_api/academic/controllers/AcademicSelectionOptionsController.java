@@ -12,6 +12,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.common.web.*;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
@@ -52,13 +53,13 @@ public class AcademicSelectionOptionsController {
   public PaginatedResponse<AcademicSelectionOptionResponse> institutional(
       @PathVariable UUID institutionId,
       @PathVariable String resource,
-      @RequestParam(required = false) @Size(max = 100) String search,
-      @RequestParam(required = false) Boolean active,
-      @RequestParam(required = false) Boolean published,
-      @RequestParam(required = false) UUID trainingPathId,
-      @RequestParam(required = false) StudyPlanStatus status,
-      @RequestParam(required = false) PermissionCode operation,
-      @RequestParam(required = false) UUID id,
+      @RequestParam(required = false) @Size(max = 100) @Nullable String search,
+      @RequestParam(required = false) @Nullable Boolean active,
+      @RequestParam(required = false) @Nullable Boolean published,
+      @RequestParam(required = false) @Nullable UUID trainingPathId,
+      @RequestParam(required = false) @Nullable StudyPlanStatus status,
+      @RequestParam(required = false) @Nullable PermissionCode operation,
+      @RequestParam(required = false) @Nullable UUID id,
       Pageable pageable) {
     return useCase.execute(
         institutionId,

@@ -53,10 +53,10 @@ public class CourseEnrollmentController {
   @RequiresPermission(PermissionCode.COURSE_ENROLLMENT_READ)
   public PaginatedResponse<CourseEnrollmentResponse> list(
       @PathVariable final UUID institutionId,
-      @RequestParam(required = false) final CourseEnrollmentStatus status,
-      @RequestParam(required = false) final AcademicEnrollmentStatus academicStatus,
-      @RequestParam(required = false) final UUID academicYearId,
-      @RequestParam(required = false) final UUID instrumentId,
+      @RequestParam(required = false) final @Nullable CourseEnrollmentStatus status,
+      @RequestParam(required = false) final @Nullable AcademicEnrollmentStatus academicStatus,
+      @RequestParam(required = false) final @Nullable UUID academicYearId,
+      @RequestParam(required = false) final @Nullable UUID instrumentId,
       @PageableDefault(size = 20) final Pageable pageable) {
     return courseEnrollmentService.listInstitutional(
         institutionId, status, academicStatus, academicYearId, instrumentId, pageable);

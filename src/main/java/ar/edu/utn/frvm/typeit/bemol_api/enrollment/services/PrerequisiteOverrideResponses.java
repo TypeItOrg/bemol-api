@@ -2,7 +2,6 @@ package ar.edu.utn.frvm.typeit.bemol_api.enrollment.services;
 
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CoursePrerequisiteDecision;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.PrerequisiteOverrideResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.PersonRepository;
 import java.util.List;
 import java.util.UUID;
@@ -25,15 +24,13 @@ public class PrerequisiteOverrideResponses {
       return List.of();
     }
     final var ids =
-        decisions.stream()
-            .map(CoursePrerequisiteDecision::getAuthorityPersonId)
-            .distinct()
-            .toList();
+        decisions.stream().map(decision -> decision.getAuthorityPersonId()).distinct().toList();
     final var names =
         people.findByInstitution_IdAndIdIn(institutionId, ids).stream()
             .collect(
                 Collectors.toMap(
-                    Person::getId, person -> person.getFirstName() + " " + person.getLastName()));
+                    person -> person.getId(),
+                    person -> person.getFirstName() + " " + person.getLastName()));
     return decisions.stream()
         .map(
             decision ->
