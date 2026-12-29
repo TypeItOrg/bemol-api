@@ -162,7 +162,7 @@ public abstract class DatabaseMigrationTestSupport {
   @DynamicPropertySource
   static void infrastructureProperties(final DynamicPropertyRegistry registry) {
     SharedTestContainers.ensureStarted();
-    registry.add("spring.datasource.url", SharedTestContainers::postgresJdbcUrl);
+    registry.add("spring.datasource.url", SharedTestContainers::primaryDatabaseJdbcUrl);
     registry.add("spring.datasource.username", SharedTestContainers::postgresUsername);
     registry.add("spring.datasource.password", SharedTestContainers::postgresPassword);
     registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");

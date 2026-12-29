@@ -39,6 +39,7 @@ public final class SharedTestContainers {
 
   private static volatile boolean started;
   private static volatile boolean devTemplateReady;
+  private static volatile @org.jspecify.annotations.Nullable String primaryDatabaseUrl;
 
   private SharedTestContainers() {}
 
@@ -56,6 +57,14 @@ public final class SharedTestContainers {
   public static String postgresJdbcUrl() {
     ensureStarted();
     return POSTGRES.getJdbcUrl();
+  }
+
+  /** Returns a pre-migrated primary database cloned from the shared Flyway template. */
+  public static synchronized String primaryDatabaseJdbcUrl() {
+    if (primaryDatabaseUrl == null) {
+      primaryDatabaseUrl = cloneMigratedDatabase("bemol_primary");
+    }
+    return primaryDatabaseUrl;
   }
 
   public static String postgresUsername() {
