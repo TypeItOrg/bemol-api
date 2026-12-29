@@ -15,6 +15,8 @@ import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.OperatingContextR
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -39,10 +41,17 @@ import org.springframework.web.bind.annotation.RestController;
  * separate.
  */
 class PermissionControllerMatrixTest {
+  private record SecuredController(
+      Object proxy,
+      AtomicReference<Set<PermissionCode>> grants,
+      AtomicReference<@Nullable Method> activeMethod,
+      AtomicInteger calls) {}
+
   @TestFactory
   Stream<DynamicTest> everyControllerPermissionRejectsAllUnrelatedGrants() {
     final var scanner = new ClassPathScanningCandidateComponentProvider(false);
     scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+    final Map<Class<?>, SecuredController> controllers = new HashMap<>();
     return scanner.findCandidateComponents("ar.edu.utn.frvm.typeit.bemol_api").stream()
         .map(
             bean ->
@@ -57,30 +66,49 @@ class PermissionControllerMatrixTest {
             method ->
                 DynamicTest.dynamicTest(
                     method.getDeclaringClass().getSimpleName() + "." + method.getName(),
-                    () -> checkBoundary(method)));
+                    () -> checkBoundary(method, controllers)));
   }
 
-  private void checkBoundary(final Method method) throws Throwable {
+  private SecuredController securedController(
+      final Class<?> controllerClass, final Map<Class<?>, SecuredController> cache) {
+    return cache.computeIfAbsent(
+        controllerClass,
+        type -> {
+          final var resolver = mock(AuthorityResolver.class);
+          final var grants = new AtomicReference<Set<PermissionCode>>(Set.of());
+          when(resolver.resolveForPerson(
+                  org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+              .thenAnswer(invocation -> grants.get());
+          final var service =
+              new AuthorizationService(resolver, mock(OperatingContextResolver.class));
+          final var activeMethod = new AtomicReference<@Nullable Method>();
+          final var calls = new AtomicInteger();
+          final var target =
+              mock(
+                  type,
+                  invocation -> {
+                    if (invocation.getMethod().equals(activeMethod.get())) {
+                      calls.incrementAndGet();
+                    }
+                    return Answers.RETURNS_DEFAULTS.answer(invocation);
+                  });
+          final var factory = new AspectJProxyFactory(target);
+          factory.setProxyTargetClass(true);
+          factory.addAspect(new PermissionAuthorizationAspect(service));
+          return new SecuredController(factory.getProxy(), grants, activeMethod, calls);
+        });
+  }
+
+  private void checkBoundary(
+      final Method method, final Map<Class<?>, SecuredController> controllers) throws Throwable {
     final var principal = institutionalPrincipal(UUID.randomUUID(), UUID.randomUUID());
-    final var resolver = mock(AuthorityResolver.class);
-    final var grants = new AtomicReference<Set<PermissionCode>>(Set.of());
-    when(resolver.resolveForPerson(principal.personId(), principal.institutionId()))
-        .thenAnswer(invocation -> grants.get());
-    final var service = new AuthorizationService(resolver, mock(OperatingContextResolver.class));
-    final var calls = new AtomicInteger();
-    final var target =
-        mock(
-            method.getDeclaringClass(),
-            invocation -> {
-              if (invocation.getMethod().equals(method)) {
-                calls.incrementAndGet();
-              }
-              return Answers.RETURNS_DEFAULTS.answer(invocation);
-            });
-    final var factory = new AspectJProxyFactory(target);
-    factory.setProxyTargetClass(true);
-    factory.addAspect(new PermissionAuthorizationAspect(service));
-    final Object secured = factory.getProxy();
+    final var controller = securedController(method.getDeclaringClass(), controllers);
+    final var grants = controller.grants();
+    final var calls = controller.calls();
+    controller.activeMethod().set(method);
+    calls.set(0);
+    grants.set(Set.of());
+    final Object secured = controller.proxy();
     final var required = method.getAnnotation(RequiresPermission.class);
     final Set<PermissionCode> accepted =
         required == null

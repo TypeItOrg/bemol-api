@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.exceptions.LastInstitutionalAuthorityException;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.DeletePersonUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
 import java.util.UUID;
@@ -16,14 +15,12 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
 class InstitutionalAuthorityDeletionPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired DeletePersonUseCase deletePerson;
   @Autowired TransactionTemplate transaction;
-  @MockitoBean MailSender mailSender;
 
   @Test
   void concurrentInstitutionalDeletionsPreserveOneCurrentAuthority() throws Exception {

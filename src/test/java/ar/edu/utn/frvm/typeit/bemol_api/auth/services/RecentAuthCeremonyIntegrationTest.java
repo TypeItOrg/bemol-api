@@ -23,6 +23,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.auth.webauthn.WebAuthnOptionsCodec;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
+import ar.edu.utn.frvm.typeit.bemol_api.support.SharedTestContainers;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,23 +55,12 @@ import org.springframework.security.web.webauthn.api.PublicKeyCredentialType;
 import org.springframework.security.web.webauthn.api.ResidentKeyRequirement;
 import org.springframework.security.web.webauthn.api.UserVerificationRequirement;
 import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 
-@Testcontainers
 @IntegrationTest
 class RecentAuthCeremonyIntegrationTest {
 
   private static final String RECENT_KEY_PREFIX = "bemol:auth:recent:";
-
-  @Container
-  // The Testcontainers lifecycle owns and stops this shared container.
-  @SuppressWarnings("resource")
-  static final GenericContainer<?> REDIS =
-      new GenericContainer<>(DockerImageName.parse("redis:7-alpine")).withExposedPorts(6379);
 
   private LettuceConnectionFactory connectionFactory;
   private StringRedisTemplate redisTemplate;
@@ -80,7 +70,9 @@ class RecentAuthCeremonyIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    connectionFactory = new LettuceConnectionFactory(REDIS.getHost(), REDIS.getMappedPort(6379));
+    connectionFactory =
+        new LettuceConnectionFactory(
+            SharedTestContainers.redisHost(), SharedTestContainers.redisPort());
     connectionFactory.afterPropertiesSet();
     redisTemplate = new StringRedisTemplate(connectionFactory);
     redisTemplate.afterPropertiesSet();

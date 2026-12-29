@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicSpace;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicYear;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Course;
@@ -37,7 +38,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AssignPersonSystemRoleUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionRoleProvisioner;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.audit.EnrollmentAuditAction;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CourseEnrollment;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentPeriod;
@@ -72,56 +72,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
 @IntegrationTest
 @RecordApplicationEvents
-@SuppressWarnings({"null", "resource"})
-class EnrollmentApplicationGuardianshipPostgresIntegrationTest {
-  @Container
-  static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>(DockerImageName.parse("postgres:18-alpine"));
-
-  @Container
-  static final GenericContainer<?> REDIS =
-      new GenericContainer<>(DockerImageName.parse("redis:7-alpine")).withExposedPorts(6379);
-
-  @DynamicPropertySource
-  static void infrastructureProperties(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-    registry.add("spring.data.redis.host", REDIS::getHost);
-    registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
-    registry.add("spring.flyway.enabled", () -> true);
-    registry.add("spring.flyway.locations", () -> "classpath:db/migration");
-    registry.add("spring.flyway.sql-migration-prefix", () -> "");
-    registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-  }
+@SuppressWarnings("null")
+class EnrollmentApplicationGuardianshipPostgresIntegrationTest
+    extends DatabaseMigrationTestSupport {
 
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
@@ -135,10 +102,6 @@ class EnrollmentApplicationGuardianshipPostgresIntegrationTest {
   @Autowired ApplicationEvents events;
   @Autowired ListGuardianDependentsUseCase listDependents;
   @Autowired StringRedisTemplate redis;
-  @MockitoBean MailSender mailSender;
-
-  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-  ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService storage;
 
   private static final String PASSWORD = "DummyPassword123!";
 
@@ -489,7 +452,7 @@ class EnrollmentApplicationGuardianshipPostgresIntegrationTest {
                 "https://storage.example/upload",
                 Instant.now().plusSeconds(600),
                 Map.of("Content-Type", "application/pdf")))
-        .when(storage)
+        .when(storageService)
         .presignUpload(
             org.mockito.ArgumentMatchers.anyString(),
             org.mockito.ArgumentMatchers.anyString(),
@@ -498,7 +461,7 @@ class EnrollmentApplicationGuardianshipPostgresIntegrationTest {
     org.mockito.Mockito.doReturn(
             new ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService.ObjectMetadata(
                 "application/pdf", 128L))
-        .when(storage)
+        .when(storageService)
         .headObject(org.mockito.ArgumentMatchers.anyString());
     final var s = setup();
     final var link = represent(s, false, null, birthDate);
@@ -616,7 +579,7 @@ class EnrollmentApplicationGuardianshipPostgresIntegrationTest {
                 "fileSize",
                 128)),
         201);
-    org.mockito.Mockito.verify(storage).headObject(org.mockito.ArgumentMatchers.anyString());
+    org.mockito.Mockito.verify(storageService).headObject(org.mockito.ArgumentMatchers.anyString());
     final var submitted =
         request(
             selected,

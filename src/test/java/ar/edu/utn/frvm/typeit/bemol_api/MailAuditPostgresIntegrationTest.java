@@ -43,14 +43,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -58,14 +54,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @IntegrationTest
-@SpringBootTest(
-    properties = {
-      "management.health.mail.enabled=false",
-      "app.mail.from=no-reply@example.test",
-      "app.auth.password-recovery.frontend-url=http://localhost:3000",
-      "app.auth.password-recovery.token-expiration=30m"
-    })
-@AutoConfigureMockMvc
 class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   private static final String BASE = "/api/v1/admin/audit-events";
   private static final String TOKEN = "private-token-must-not-be-audited";
@@ -76,11 +64,10 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired MailSender sender;
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
-  @MockitoBean JavaMailSender smtp;
 
   @BeforeEach
   void prepareSmtp() {
-    when(smtp.createMimeMessage())
+    when(javaMailSender.createMimeMessage())
         .thenAnswer(ignored -> new MimeMessage(Session.getInstance(new Properties())));
   }
 
@@ -112,7 +99,7 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
               assertThat(message.getContent().toString()).contains(TOKEN);
               return null;
             })
-        .when(smtp)
+        .when(javaMailSender)
         .send(any(MimeMessage.class));
     final UUID institutionId = fixtures.firstInstitutionId();
     final UUID personId = UUID.randomUUID();
@@ -148,7 +135,7 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
     MDC.clear();
     awaitMailEvents(requestId, 3);
 
-    verify(smtp, times(3)).send(any(MimeMessage.class));
+    verify(javaMailSender, times(3)).send(any(MimeMessage.class));
     assertThat(mailEvents(requestId))
         .allSatisfy(
             event ->
@@ -219,7 +206,7 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
     final String requestId = "failed-" + UUID.randomUUID();
     MDC.put(RequestLoggingFilter.MDC_REQUEST_ID_KEY, requestId);
     doThrow(new MailSendException("Sensitive SMTP diagnostic " + TOKEN))
-        .when(smtp)
+        .when(javaMailSender)
         .send(any(MimeMessage.class));
     final UUID institutionId = fixtures.firstInstitutionId();
     final UUID personId = UUID.randomUUID();
@@ -284,7 +271,7 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
                   MailAuditContext.capture(institutionId, UUID.randomUUID())));
           rollback.setRollbackOnly();
         });
-    verify(smtp, after(300).times(2)).send(any(MimeMessage.class));
+    verify(javaMailSender, after(300).times(2)).send(any(MimeMessage.class));
     assertThat(mailEvents(rolledBackRequest)).isEmpty();
   }
 
@@ -315,10 +302,10 @@ class MailAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
     final var unauditable = message(MailAuditContext.capture(UUID.randomUUID(), UUID.randomUUID()));
     assertThatCode(() -> sender.send(unauditable)).doesNotThrowAnyException();
     doThrow(new MailSendException("Sensitive SMTP diagnostic " + TOKEN))
-        .when(smtp)
+        .when(javaMailSender)
         .send(any(MimeMessage.class));
     assertThatThrownBy(() -> sender.send(unauditable)).isInstanceOf(MailSendingException.class);
-    verify(smtp, times(3)).send(any(MimeMessage.class));
+    verify(javaMailSender, times(3)).send(any(MimeMessage.class));
     assertThat(mailEvents(requestId)).hasSize(1);
   }
 

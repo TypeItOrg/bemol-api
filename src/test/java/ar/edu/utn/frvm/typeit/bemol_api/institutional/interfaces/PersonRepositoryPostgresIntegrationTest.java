@@ -6,6 +6,7 @@ import static ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData.per
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.entities.PersonRoleAssignment;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.entities.Role;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.RoleScope;
@@ -13,48 +14,21 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
-import ar.edu.utn.frvm.typeit.bemol_api.support.JpaAuditingTestConfig;
-import ar.edu.utn.frvm.typeit.bemol_api.support.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.transaction.annotation.Transactional;
 
-@DataJpaTest(
-    properties = {
-      "spring.flyway.enabled=true",
-      "spring.flyway.locations=classpath:db/migration",
-      "spring.flyway.sql-migration-prefix=",
-      "spring.jpa.hibernate.ddl-auto=validate"
-    })
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(JpaAuditingTestConfig.class)
-@Testcontainers
 @IntegrationTest
-class PersonRepositoryPostgresIntegrationTest {
-
-  private static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:18-alpine", "institutional_people_repository");
+@Transactional
+class PersonRepositoryPostgresIntegrationTest extends DatabaseMigrationTestSupport {
 
   @Autowired private EntityManager entityManager;
   @Autowired private PersonRepository personRepository;
-
-  @DynamicPropertySource
-  static void databaseProperties(final DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-  }
 
   @Test
   @DisplayName("Should find person by document number within institution")
@@ -124,13 +98,14 @@ class PersonRepositoryPostgresIntegrationTest {
   @Test
   @DisplayName("Should count only people that are not deleted")
   void countByDeletedFalse_excludesDeletedPeople() {
-    Institution institution = createInstitution(entityManager, "boero");
+    long baseline = personRepository.countByDeletedFalse();
+    Institution institution = createInstitution(entityManager, "boero-count");
     persist(entityManager, person(institution, "12345678"));
     Person deleted = persist(entityManager, person(institution, "87654321"));
     deleted.delete();
     entityManager.flush();
 
-    assertThat(personRepository.countByDeletedFalse()).isEqualTo(1);
+    assertThat(personRepository.countByDeletedFalse()).isEqualTo(baseline + 1);
   }
 
   @Test
@@ -177,20 +152,23 @@ class PersonRepositoryPostgresIntegrationTest {
   @Test
   @DisplayName("Should sort platform people by institution and exclude deleted people")
   void findPlatformPeople_sortsByInstitutionAndExcludesDeletedPeople() {
-    Institution boero = createInstitution(entityManager, "boero");
-    boero.rename("Boero");
-    Institution alberdi = createInstitution(entityManager, "alberdi");
-    alberdi.rename("Alberdi");
-    persist(entityManager, person(boero, "12345678"));
-    persist(entityManager, person(alberdi, "23456789"));
+    Institution boero = createInstitution(entityManager, "boero-sort");
+    boero.rename("AAA Boero Sort");
+    Institution alberdi = createInstitution(entityManager, "alberdi-sort");
+    alberdi.rename("AAA Alberdi Sort");
+    Person first = persist(entityManager, person(boero, "12345678"));
+    first.updateContact("sort-tag@example.test", first.getPhoneNumber());
+    Person second = persist(entityManager, person(alberdi, "23456789"));
+    second.updateContact("sort-tag@example.test", second.getPhoneNumber());
     Person deleted = persist(entityManager, person(alberdi, "87654321"));
+    deleted.updateContact("sort-tag@example.test", deleted.getPhoneNumber());
     deleted.delete();
     entityManager.flush();
     entityManager.clear();
 
     var result =
         personRepository.findPlatformPeople(
-            null,
+            "sort-tag@example.test",
             null,
             null,
             null,
@@ -200,6 +178,6 @@ class PersonRepositoryPostgresIntegrationTest {
     assertThat(result.getContent()).hasSize(2);
     assertThat(result.getContent())
         .extracting(person -> person.getInstitution().getName())
-        .containsExactly("Alberdi", "Boero");
+        .containsExactly("AAA Alberdi Sort", "AAA Boero Sort");
   }
 }

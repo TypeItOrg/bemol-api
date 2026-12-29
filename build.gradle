@@ -71,10 +71,11 @@ spotless {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     maxHeapSize = '1g'
+    jvmArgs '-XX:TieredStopAtLevel=1'
     // Cache compilation, not the results of database and security tests.
     outputs.cacheIf { false }
     testLogging {
-        events = ['passed', 'skipped', 'failed']
+        events = ['skipped', 'failed']
         exceptionFormat = 'full'
     }
 }
@@ -87,6 +88,9 @@ tasks.register('fastTest', Test) {
     useJUnitPlatform {
         excludeTags 'integration'
     }
+    systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
+    systemProperty 'junit.jupiter.execution.parallel.mode.default', 'same_thread'
+    systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
 }
 
 tasks.register('integrationTest', Test) {
@@ -94,9 +98,11 @@ tasks.register('integrationTest', Test) {
     description = 'Runs PostgreSQL, Flyway, and other integration tests.'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
+    maxParallelForks = 1
     useJUnitPlatform {
         includeTags 'integration'
     }
+    systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$OrderAnnotation'
     shouldRunAfter tasks.named('fastTest')
 }
 

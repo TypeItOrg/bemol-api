@@ -43,7 +43,8 @@ sourceSets.each { sourceSet ->
                 option('NullAway:ExcludedFieldAnnotations',
                     'org.mockito.Mock,org.mockito.InjectMocks,org.mockito.Spy,' +
                     'org.springframework.beans.factory.annotation.Autowired,' +
-                    'org.springframework.test.context.bean.override.mockito.MockitoBean')
+                    'org.springframework.test.context.bean.override.mockito.MockitoBean,' +
+                    'org.springframework.test.context.bean.override.mockito.MockitoSpyBean')
             }
         }
     }

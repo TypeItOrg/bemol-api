@@ -1,12 +1,8 @@
 package ar.edu.utn.frvm.typeit.bemol_api;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.PermissionAccess;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.search.SearchEntityType;
 import ar.edu.utn.frvm.typeit.bemol_api.search.SearchService;
 import ar.edu.utn.frvm.typeit.bemol_api.search.SearchSummaryResponse;
@@ -18,19 +14,34 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @IntegrationTest
 class SearchMigrationIntegrationTest extends DatabaseMigrationTestSupport {
 
   @Autowired private SearchService searchService;
 
-  @MockitoBean(name = "scopedAuthorization")
-  private ScopedAuthorizationService authorization;
-
   @BeforeEach
   void allowInstitutionalSearch() {
-    when(authorization.access(any())).thenReturn(PermissionAccess.institution());
+    authenticatePlatformAdministrator();
+  }
+
+  private void authenticateInstitutionalAuthority(final UUID institutionId) {
+    final UUID operatorId = UUID.randomUUID();
+    final String document = fixtures.randomDocumentNumber();
+    fixtures.insertPerson(operatorId, institutionId, document, false);
+    final UUID roleId =
+        java.util.Objects.requireNonNull(
+            jdbcTemplate.queryForObject(
+                "SELECT role_id FROM roles WHERE institution_id = ? AND code = 'INSTITUTIONAL_AUTHORITY'",
+                UUID.class,
+                institutionId));
+    jdbcTemplate.update(
+        "INSERT INTO person_role_assignments (person_role_assignment_id, person_id, role_id, institution_id, access_scope, created_at, updated_at) VALUES (?, ?, ?, ?, 'INSTITUTION', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        UUID.randomUUID(),
+        operatorId,
+        roleId,
+        institutionId);
+    authenticateInstitutionalSession(institutionId, operatorId, document);
   }
 
   @Test
@@ -140,6 +151,7 @@ class SearchMigrationIntegrationTest extends DatabaseMigrationTestSupport {
               PermissionCode.ACADEMIC_SPACE_READ,
               PermissionCode.INSTRUMENT_READ,
               PermissionCode.SHIFT_READ);
+      authenticateInstitutionalAuthority(institutionId);
       assertSearchContainsOnly(
           searchService.institutionalSummary(institutionId, null, searchTerm, 5, permissions),
           SearchEntityType.TRAINING_PATH,
@@ -166,6 +178,7 @@ class SearchMigrationIntegrationTest extends DatabaseMigrationTestSupport {
           SearchEntityType.SHIFT,
           currentShiftId);
 
+      authenticatePlatformAdministrator();
       assertThat(
               searchService
                   .platformPage(SearchEntityType.ACADEMIC_YEAR, String.valueOf(academicYear), 0, 5)

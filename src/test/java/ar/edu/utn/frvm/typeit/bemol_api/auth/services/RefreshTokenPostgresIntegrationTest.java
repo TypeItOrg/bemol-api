@@ -2,10 +2,8 @@ package ar.edu.utn.frvm.typeit.bemol_api.auth.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
-import ar.edu.utn.frvm.typeit.bemol_api.auth.config.JwtProperties;
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.RefreshToken;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.User;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.UserSession;
@@ -13,13 +11,10 @@ import ar.edu.utn.frvm.typeit.bemol_api.auth.exceptions.RefreshTokenReuseExcepti
 import ar.edu.utn.frvm.typeit.bemol_api.auth.interfaces.RefreshTokenRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.interfaces.UserSessionRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.payloads.requests.RefreshTokenRequest;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AuthorityResolver;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionalAuthoritySnapshot;
+import ar.edu.utn.frvm.typeit.bemol_api.auth.payloads.responses.AuthResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
-import ar.edu.utn.frvm.typeit.bemol_api.support.JpaAuditingTestConfig;
-import ar.edu.utn.frvm.typeit.bemol_api.support.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,56 +27,19 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.cache.CacheManager;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@DataJpaTest
-@Import({
-  RefreshTokenUseCase.class,
-  SessionRevocationService.class,
-  RefreshTokenGenerator.class,
-  JpaAuditingTestConfig.class
-})
-@Testcontainers
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 @IntegrationTest
-class RefreshTokenPostgresIntegrationTest {
-
-  static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:17-alpine", "refresh_rotation");
+class RefreshTokenPostgresIntegrationTest extends DatabaseMigrationTestSupport {
 
   @Autowired private RefreshTokenUseCase useCase;
   @Autowired private RefreshTokenRepository refreshTokenRepository;
   @Autowired private UserSessionRepository userSessionRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private PlatformTransactionManager transactionManager;
-
-  @MockitoBean private InstitutionalHostContext hostContext;
-  @MockitoBean private JwtService jwtService;
-  @MockitoBean private JwtProperties jwtProperties;
-  @MockitoBean private CacheManager cacheManager;
-  @MockitoBean private AuthorityResolver authorityResolver;
-  @MockitoBean private RefreshReplayCache replayCache;
-
-  @DynamicPropertySource
-  static void postgresProperties(final DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-    registry.add("spring.jpa.hibernate.ddl-auto", () -> "create");
-    registry.add("spring.jpa.properties.hibernate.jdbc.time_zone", () -> "UTC");
-    registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET TIME ZONE 'UTC'");
-  }
+  @Autowired private StringRedisTemplate redis;
 
   @Test
   @DisplayName("Should commit family and session revocation after refresh token reuse")
@@ -103,26 +61,17 @@ class RefreshTokenPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("Should serialize concurrent rotation and invalidate the reused token family")
+  @DisplayName(
+      "Should serialize concurrent rotation, replay within window, and revoke after window")
   void execute_serializesConcurrentRotation() throws Exception {
     final Fixture fixture = createFixture(false);
-    when(authorityResolver.resolvePersonAuthorities(any(), any()))
-        .thenReturn(new InstitutionalAuthoritySnapshot(java.util.Set.of(), java.util.List.of()));
-    when(jwtProperties.refreshExpiration(false)).thenReturn(Duration.ofDays(7));
-    when(jwtService.generateAccessToken(any(InstitutionalAccessTokenInput.class)))
-        .thenReturn("access-token");
     final CountDownLatch ready = new CountDownLatch(2);
     final CountDownLatch start = new CountDownLatch(1);
-    final Callable<Boolean> rotation =
+    final Callable<AuthResponse> rotation =
         () -> {
           ready.countDown();
           assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
-          try {
-            useCase.execute(new RefreshTokenRequest(fixture.rawRefreshToken()));
-            return true;
-          } catch (RefreshTokenReuseException exception) {
-            return false;
-          }
+          return useCase.execute(new RefreshTokenRequest(fixture.rawRefreshToken()));
         };
 
     try (var executor = Executors.newFixedThreadPool(2)) {
@@ -131,10 +80,23 @@ class RefreshTokenPostgresIntegrationTest {
       assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
       start.countDown();
 
-      assertThat(
-              java.util.List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
-          .containsExactlyInAnyOrder(true, false);
+      final AuthResponse r1 = first.get(15, TimeUnit.SECONDS);
+      final AuthResponse r2 = second.get(15, TimeUnit.SECONDS);
+      assertThat(r1.tokens().refreshToken()).isEqualTo(r2.tokens().refreshToken());
+      assertThat(r1.tokens().accessToken()).isEqualTo(r2.tokens().accessToken());
     }
+
+    inTransaction(
+        () -> {
+          assertThat(refreshTokenRepository.findByFamilyId(fixture.familyId())).hasSize(2);
+          return null;
+        });
+
+    // Once the replay window expires, reusing the old token revokes the family and session.
+    redis.delete(
+        "auth:refresh-replay:institutional:" + JwtService.hashToken(fixture.rawRefreshToken()));
+    assertThatThrownBy(() -> useCase.execute(new RefreshTokenRequest(fixture.rawRefreshToken())))
+        .isInstanceOf(RefreshTokenReuseException.class);
 
     inTransaction(
         () -> {

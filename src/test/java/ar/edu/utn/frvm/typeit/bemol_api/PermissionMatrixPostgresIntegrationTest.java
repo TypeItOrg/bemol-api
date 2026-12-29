@@ -33,21 +33,39 @@ class PermissionMatrixPostgresIntegrationTest extends DatabaseMigrationTestSuppo
   @Autowired private AuthorizationCacheInvalidator invalidator;
   @Autowired private PlatformTransactionManager transactions;
 
+  private @Nullable UUID sharedInstitution;
+  private @Nullable UUID sharedOtherInstitution;
+  private @Nullable UUID sharedFirstPath;
+  private @Nullable UUID sharedSecondPath;
+  private @Nullable UUID sharedHiddenPath;
+
+  private void ensureSharedFixtures() {
+    if (sharedInstitution != null) {
+      return;
+    }
+    sharedInstitution = UUID.randomUUID();
+    sharedOtherInstitution = UUID.randomUUID();
+    sharedFirstPath = UUID.randomUUID();
+    sharedSecondPath = UUID.randomUUID();
+    sharedHiddenPath = UUID.randomUUID();
+    fixtures.insertTestInstitution(sharedInstitution);
+    fixtures.insertTestInstitution(sharedOtherInstitution);
+    fixtures.insertTrainingPath(sharedFirstPath, sharedInstitution);
+    fixtures.insertTrainingPath(sharedSecondPath, sharedInstitution);
+    fixtures.insertTrainingPath(sharedHiddenPath, sharedInstitution);
+  }
+
   @ParameterizedTest(name = "{0}: absent, institution, paths, union, tenant and revocation")
   @EnumSource(PermissionCode.class)
   void everyPermissionRespectsItsPersistedScope(final PermissionCode permission) {
-    final UUID institution = UUID.randomUUID();
-    final UUID otherInstitution = UUID.randomUUID();
+    ensureSharedFixtures();
+    final UUID institution = java.util.Objects.requireNonNull(sharedInstitution);
+    final UUID otherInstitution = java.util.Objects.requireNonNull(sharedOtherInstitution);
     final UUID person = UUID.randomUUID();
-    final UUID firstPath = UUID.randomUUID();
-    final UUID secondPath = UUID.randomUUID();
-    final UUID hiddenPath = UUID.randomUUID();
-    fixtures.insertTestInstitution(institution);
-    fixtures.insertTestInstitution(otherInstitution);
-    fixtures.insertPerson(person, institution, "99190001", false);
-    fixtures.insertTrainingPath(firstPath, institution);
-    fixtures.insertTrainingPath(secondPath, institution);
-    fixtures.insertTrainingPath(hiddenPath, institution);
+    final UUID firstPath = java.util.Objects.requireNonNull(sharedFirstPath);
+    final UUID secondPath = java.util.Objects.requireNonNull(sharedSecondPath);
+    final UUID hiddenPath = java.util.Objects.requireNonNull(sharedHiddenPath);
+    fixtures.insertPerson(person, institution, fixtures.randomDocumentNumber(), false);
     authenticate(person, institution);
 
     assertThat(authorization.hasPermission(authentication(), permission)).isFalse();

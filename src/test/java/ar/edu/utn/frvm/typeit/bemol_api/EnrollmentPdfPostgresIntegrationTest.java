@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.GuardianRelationship;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
@@ -18,17 +17,14 @@ import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
-@AutoConfigureMockMvc
 class EnrollmentPdfPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   private static final String SETTINGS =
       """
@@ -39,7 +35,6 @@ class EnrollmentPdfPostgresIntegrationTest extends DatabaseMigrationTestSupport 
   @Autowired TransactionTemplate transaction;
   @Autowired EntityManager entities;
   @Autowired InstitutionLogoUseCase logos;
-  @MockitoBean MailSender mailSender;
 
   @Test
   void settingsHaveDefaultsAreIsolatedAndPreviewDoesNotPersist() throws Exception {

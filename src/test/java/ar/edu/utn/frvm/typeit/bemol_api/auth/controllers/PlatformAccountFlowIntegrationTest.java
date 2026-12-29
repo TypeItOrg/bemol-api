@@ -38,26 +38,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(
-    properties = {
-      "spring.cache.type=redis",
-      "management.health.mail.enabled=false",
-      "app.mail.from=no-reply@example.test"
-    })
-@AutoConfigureMockMvc
 @IntegrationTest
 class PlatformAccountFlowIntegrationTest extends DatabaseMigrationTestSupport {
   private static final String HOST = "admin.localhost:3000";
@@ -73,7 +62,6 @@ class PlatformAccountFlowIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired private CreatePlatformAccountUseCase createAccount;
   @Autowired private PlatformAccountRepository accounts;
   @Autowired private PasswordEncoder passwords;
-  @MockitoBean private JavaMailSender smtp;
 
   private final List<UUID> accountIds = new ArrayList<>();
   private final BlockingQueue<MimeMessage> mail = new LinkedBlockingQueue<>();
@@ -82,7 +70,7 @@ class PlatformAccountFlowIntegrationTest extends DatabaseMigrationTestSupport {
 
   @BeforeEach
   void captureLocalMail() {
-    when(smtp.createMimeMessage())
+    when(javaMailSender.createMimeMessage())
         .thenAnswer(ignored -> new MimeMessage(Session.getInstance(new Properties())));
     doAnswer(
             invocation -> {
@@ -91,7 +79,7 @@ class PlatformAccountFlowIntegrationTest extends DatabaseMigrationTestSupport {
               mail.add(message);
               return null;
             })
-        .when(smtp)
+        .when(javaMailSender)
         .send(any(MimeMessage.class));
   }
 

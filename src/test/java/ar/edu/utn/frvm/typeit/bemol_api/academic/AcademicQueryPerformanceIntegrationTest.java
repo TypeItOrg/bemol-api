@@ -1,10 +1,9 @@
 package ar.edu.utn.frvm.typeit.bemol_api.academic;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicLevel;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicSpace;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicYear;
@@ -41,15 +40,10 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.services.ListStudyPlanSpacesUse
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.ListStudyPlansUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.ListTrainingPathStudyPlansUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.ListTrainingPathsUseCase;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AcademicAccessGuard;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.PermissionAccess;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
-import ar.edu.utn.frvm.typeit.bemol_api.config.JpaAuditingConfig;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.InstitutionRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
-import ar.edu.utn.frvm.typeit.bemol_api.support.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
@@ -60,57 +54,23 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.transaction.annotation.Transactional;
 
-@DataJpaTest(
-    properties = {
-      "spring.flyway.enabled=true",
-      "spring.flyway.locations=classpath:db/migration,classpath:db/dev",
-      "spring.flyway.sql-migration-prefix=",
-      "spring.jpa.hibernate.ddl-auto=validate",
-      "spring.jpa.properties.hibernate.generate_statistics=true",
-      "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=OFF"
-    })
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers
 @IntegrationTest
-@Import({
-  JpaAuditingConfig.class,
-  AcademicAccessGuard.class,
-  GetStudyPlanCurriculumUseCase.class,
-  GetStudyPlanSpaceUseCase.class,
-  GetAcademicSpaceUsageUseCase.class,
-  ListAcademicLevelsUseCase.class,
-  ListAcademicSpacesUseCase.class,
-  ListAcademicYearsUseCase.class,
-  ListInstrumentsUseCase.class,
-  ListPrerequisitesUseCase.class,
-  ListStudyPlanSpacesUseCase.class,
-  ListStudyPlansUseCase.class,
-  ListTrainingPathStudyPlansUseCase.class,
-  ListTrainingPathsUseCase.class
-})
-class AcademicQueryPerformanceIntegrationTest {
+@Transactional
+class AcademicQueryPerformanceIntegrationTest extends DatabaseMigrationTestSupport {
 
   private static final int COLLECTION_SIZE = 21;
   private static final int PAGE_SIZE = 20;
-
-  static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:18-alpine", "academic_query_performance");
 
   @Autowired private EntityManager entityManager;
   @Autowired private EntityManagerFactory entityManagerFactory;
@@ -136,9 +96,6 @@ class AcademicQueryPerformanceIntegrationTest {
   @Autowired private GetStudyPlanCurriculumUseCase getStudyPlanCurriculumUseCase;
   @Autowired private GetAcademicSpaceUsageUseCase getAcademicSpaceUsageUseCase;
 
-  @MockitoBean(name = "scopedAuthorization")
-  private ScopedAuthorizationService scopedAuthorization;
-
   private Statistics statistics;
   private UUID institutionId;
   private String institutionName;
@@ -147,20 +104,11 @@ class AcademicQueryPerformanceIntegrationTest {
   private UUID targetStudyPlanSpaceId;
   private UUID academicSpaceId;
 
-  @DynamicPropertySource
-  static void databaseProperties(final DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-  }
-
   @BeforeEach
   void setUp() {
-    when(scopedAuthorization.managementAccess(any())).thenReturn(PermissionAccess.institution());
-    when(scopedAuthorization.unrestricted(anyString())).thenReturn(true);
-    when(scopedAuthorization.paths(anyString())).thenReturn(java.util.Set.of(new UUID(0, 0)));
+    doReturn(true).when(scopedAuthorization).isPlatformAdministrator();
     statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+    statistics.setStatisticsEnabled(true);
     final var institution =
         InstitutionalTestData.createInstitution(
             entityManager, "academic-query-" + UUID.randomUUID());
@@ -187,6 +135,13 @@ class AcademicQueryPerformanceIntegrationTest {
     entityManager.flush();
     entityManager.clear();
     statistics.clear();
+  }
+
+  @AfterEach
+  void disableStatistics() {
+    if (statistics != null) {
+      statistics.setStatisticsEnabled(false);
+    }
   }
 
   @Test

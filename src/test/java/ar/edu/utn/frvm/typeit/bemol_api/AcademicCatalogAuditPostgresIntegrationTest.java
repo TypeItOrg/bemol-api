@@ -47,8 +47,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateShiftUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateTrainingPathStatusUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateTrainingPathUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
-import ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService;
 import ar.edu.utn.frvm.typeit.bemol_api.support.AuthTestData;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
 import java.time.LocalDate;
@@ -58,18 +56,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @IntegrationTest
-@AutoConfigureMockMvc
 class AcademicCatalogAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired CreateShiftUseCase createShift;
   @Autowired UpdateShiftUseCase updateShift;
@@ -90,8 +84,6 @@ class AcademicCatalogAuditPostgresIntegrationTest extends DatabaseMigrationTestS
   @Autowired TransactionTemplate transaction;
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
-  @MockitoBean MailSender mailSender;
-  @MockitoSpyBean StorageService storageService;
 
   @ParameterizedTest
   @ValueSource(strings = {"/api/v1/admin/institutions", "/api/v1/institutions"})

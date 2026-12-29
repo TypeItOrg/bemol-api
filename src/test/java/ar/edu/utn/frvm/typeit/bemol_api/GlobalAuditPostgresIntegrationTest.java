@@ -28,7 +28,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.payloads.InstitutionRoleRe
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.payloads.ReplacePersonRolesRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionRoleManagementService;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ReplacePersonRolesUseCase;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.audit.EnrollmentAuditAction;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplication;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
@@ -54,14 +53,12 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
@@ -71,7 +68,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @IntegrationTest
-@AutoConfigureMockMvc
 @RecordApplicationEvents
 class GlobalAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   private static final String BASE = "/api/v1/admin/audit-events";
@@ -97,7 +93,6 @@ class GlobalAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired AuditEventRecorder auditRecorder;
   @Autowired InstitutionalActivityUseCase institutionalActivity;
   @Autowired EntityManager entityManager;
-  @MockitoBean MailSender mailSender;
 
   @Test
   void institutionalActivityScopesListsAndDetailsAndSeparatesEmailAccess() {
