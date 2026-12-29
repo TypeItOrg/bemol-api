@@ -30,8 +30,7 @@ public interface ApplicationReportRepository extends Repository<EnrollmentApplic
         AND COALESCE(a.academic_year_id, period.academic_year_id) = :yearId
         AND (:allPaths OR a.training_path_id IN (:paths))
         AND (CAST(:status AS text) IS NULL OR a.status = :status)
-        AND ((submitted.submitted_at >= :startsAt AND submitted.submitted_at < :endsBefore)
-          OR (submitted.submitted_at IS NULL AND a.created_at >= :startsAt AND a.created_at < :endsBefore))
+        AND COALESCE(submitted.submitted_at, a.created_at) <= :asOf
       """;
 
   String SELECTIONS =
@@ -110,8 +109,7 @@ public interface ApplicationReportRepository extends Repository<EnrollmentApplic
       Set<UUID> paths,
       @Nullable String status,
       @Nullable UUID levelId,
-      Instant startsAt,
-      Instant endsBefore,
+      Instant asOf,
       Pageable page);
 
   @Query(
@@ -139,7 +137,11 @@ public interface ApplicationReportRepository extends Repository<EnrollmentApplic
           + SCOPE
           + """
       )
-      SELECT DISTINCT level.academic_level_id AS id, concat(level.name, ' · ', plan.name, ' · v', plan.version_number, ' · ', path.name) AS name
+      SELECT DISTINCT level.academic_level_id AS id,
+      """
+          + ReportLevelSql.LABEL
+          + """
+      AS name
       FROM matched JOIN enrollment_applications a ON a.enrollment_application_id = matched.id
       JOIN training_paths path ON path.training_path_id = a.training_path_id AND path.institution_id = a.institution_id
       """
@@ -161,8 +163,7 @@ public interface ApplicationReportRepository extends Repository<EnrollmentApplic
       boolean allPaths,
       Set<UUID> paths,
       @Nullable String status,
-      Instant startsAt,
-      Instant endsBefore,
+      Instant asOf,
       @Nullable UUID levelId,
       @Nullable String search,
       Pageable page);

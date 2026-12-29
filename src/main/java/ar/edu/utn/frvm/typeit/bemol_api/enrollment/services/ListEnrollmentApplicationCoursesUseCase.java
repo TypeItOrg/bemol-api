@@ -9,7 +9,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AcademicAccessGua
 import ar.edu.utn.frvm.typeit.bemol_api.common.web.PaginatedResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.CoursePrerequisiteDecision;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplication;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplicationCourse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentApplicationNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.EnrollmentApplicationRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicEligibilityResponse;
@@ -121,8 +120,7 @@ public class ListEnrollmentApplicationCoursesUseCase {
         application.getCourseSelections().stream()
             .collect(
                 Collectors.toMap(
-                    selection -> selection.getCourse().getId(),
-                    EnrollmentApplicationCourse::getId));
+                    selection -> selection.getCourse().getId(), selection -> selection.getId()));
     final var approved = decisions.bySelection(institutionId, selectionByCourse.values());
 
     return courses.map(

@@ -137,7 +137,8 @@ public interface InstitutionalAcademicReportRepository extends Repository<Course
         AND ((:status IS NULL AND enrollment.status IN (ENROLLED, COMPLETED))
           OR enrollment.status = :status)
         AND (:academicStatus IS NULL OR enrollment.academicStatus = :academicStatus)
-      ORDER BY enrollment.enrolledAt DESC, enrollment.id DESC
+      ORDER BY enrollment.student.person.lastName, enrollment.student.person.firstName,
+        enrollment.enrolledAt DESC, enrollment.id DESC
       """)
   Page<CourseEnrollment> findReportEnrollments(
       UUID institutionId,

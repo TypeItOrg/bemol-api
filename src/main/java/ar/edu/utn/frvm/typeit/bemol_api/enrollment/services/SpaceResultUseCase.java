@@ -78,7 +78,7 @@ public class SpaceResultUseCase {
             query.levelId(),
             spaceId,
             category == SpaceResultCategory.APPROVED,
-            unsorted(page));
+            ReportPages.unsorted(page));
 
     return new SpaceResultRosterResponse(space, category, PaginatedResponse.from(students));
   }
@@ -96,13 +96,13 @@ public class SpaceResultUseCase {
             query.studyPlanId(),
             query.levelId(),
             normalize(query.search()),
-            unsorted(page));
+            ReportPages.unsorted(page));
     return PaginatedResponse.from(
         options.map(
             level ->
                 new AcademicSelectionOptionResponse(
                     level.getId(),
-                    level.getName() + " · " + level.getStudyPlan().getName(),
+                    ReportLevelLabel.of(level),
                     null,
                     level.getStudyPlan().getTrainingPath().getId(),
                     level.getStudyPlan().getTrainingPath().getName(),
@@ -126,7 +126,7 @@ public class SpaceResultUseCase {
         query.levelId(),
         query.spaceId(),
         search,
-        unsorted(page));
+        ReportPages.unsorted(page));
   }
 
   private Scope scope(final UUID institutionId, final SpaceResultQuery query) {
@@ -168,10 +168,6 @@ public class SpaceResultUseCase {
           .filter(level -> planId == null || planId.equals(level.getStudyPlan().getId()))
           .orElseThrow(AcademicLevelNotFoundException::new);
     }
-  }
-
-  private Pageable unsorted(final Pageable page) {
-    return PageRequest.of(page.getPageNumber(), page.getPageSize());
   }
 
   private @Nullable String normalize(final @Nullable String search) {

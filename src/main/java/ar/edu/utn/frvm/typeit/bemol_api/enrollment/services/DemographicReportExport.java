@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -14,16 +15,22 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DemographicReportExport {
   private final ReportWorkbookWriter workbook;
+  private final ReportPdfDataFactory pdfData;
 
   public ReportExport.Workbook xlsx(final DemographicReportResponse data) {
-    final var pdf = pdfData(data);
-    return workbook.write(pdf.report(), write -> pdf.rows().forEach(write));
+    final var source = source(data);
+    return workbook.write(source.report(), write -> source.rows().forEach(write));
   }
 
-  public ReportExport.PdfData pdfData(final DemographicReportResponse data) {
+  public ReportExport.PdfData pdfData(
+      final UUID institutionId, final DemographicReportResponse data) {
+    final var source = source(data);
+    return pdfData.create(institutionId, source.report(), source.rows());
+  }
+
+  private Source source(final DemographicReportResponse data) {
     final var filters = new LinkedHashMap<String, Object>();
     filters.put("Ciclo lectivo", data.year());
-    filters.put("Desde", data.startDate());
     filters.put("Hasta", data.endDate());
     filters.put("Trayecto", data.trainingPath());
     filters.put("Nivel", data.level());
@@ -46,6 +53,8 @@ public class DemographicReportExport {
             filters,
             List.of("Dimensión", "Categoría", "Estudiantes"),
             rows.size());
-    return new ReportExport.PdfData(report, rows);
+    return new Source(report, rows);
   }
+
+  private record Source(ReportExport report, List<List<Object>> rows) {}
 }

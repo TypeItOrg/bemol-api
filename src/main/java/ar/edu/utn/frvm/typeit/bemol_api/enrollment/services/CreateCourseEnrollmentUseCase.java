@@ -101,7 +101,8 @@ public class CreateCourseEnrollmentUseCase {
         }
         return responses.from(
             enrollments
-                .findByIdAndInstitutionId(entry.getEnrollmentId(), institutionId)
+                .findByIdAndInstitutionId(
+                    java.util.Objects.requireNonNull(entry.getEnrollmentId()), institutionId)
                 .orElseThrow(EnrollmentApplicationNotFoundException::new));
       }
     }

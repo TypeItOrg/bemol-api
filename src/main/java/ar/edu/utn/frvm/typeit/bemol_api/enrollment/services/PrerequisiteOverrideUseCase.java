@@ -22,7 +22,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.AcademicEligibilityR
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ApplicationPrerequisiteOverrideContext;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.PrerequisiteOverrideRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.PrerequisiteOverrideResponse;
-import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Student;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.StudentRepository;
 import java.util.List;
 import java.util.Optional;
@@ -68,19 +67,25 @@ public class PrerequisiteOverrideUseCase {
     final var course = selections.requireCourse(application, courseId);
     final var current = eligibility.evaluate(institutionId, applicantId, course);
     final var approved = decisions.authorize(current, request);
-    final var selection = selectionForAuthorization(application, course);
+    final var existing = selection(application, courseId);
+    if (existing.isEmpty()) {
+      AcademicEligibilityService.requireCovered(current, approved);
+    }
+
+    final var selection = selectionForAuthorization(application, course, existing);
     final var studentId =
         students
             .findByInstitution_IdAndPerson_Id(institutionId, applicantId)
-            .map(Student::getId)
+            .map(student -> student.getId())
             .orElse(null);
     return responses.from(
         decisions.recordSelection(selection, studentId, actor, request, approved));
   }
 
   private EnrollmentApplicationCourse selectionForAuthorization(
-      final EnrollmentApplication application, final Course course) {
-    final var existing = selection(application, course.getId());
+      final EnrollmentApplication application,
+      final Course course,
+      final Optional<EnrollmentApplicationCourse> existing) {
     if (application.isEditable()) {
       periods.requireOpen(application);
       if (existing.isPresent()) {
@@ -124,7 +129,7 @@ public class PrerequisiteOverrideUseCase {
       throw new EnrollmentApplicationNotFoundException();
     }
     final var selectionId =
-        selection(application, courseId).map(EnrollmentApplicationCourse::getId).orElse(null);
+        selection(application, courseId).map(selected -> selected.getId()).orElse(null);
     final var current =
         eligibility.evaluate(institutionId, application.getApplicantPerson().getId(), course);
     return new ApplicationPrerequisiteOverrideContext(

@@ -2,6 +2,7 @@ package ar.edu.utn.frvm.typeit.bemol_api;
 
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.*;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.*;
@@ -37,10 +38,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Supplier;
 import org.hibernate.SessionFactory;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -51,7 +52,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@AutoConfigureMockMvc(addFilters = false)
 class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired EntityManager em;
   @Autowired MockMvc http;
@@ -82,12 +82,6 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
   ar.edu.utn.frvm.typeit.bemol_api.institutional.services.GuardianLinkAttachmentService
       guardianAttachments;
 
-  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-  ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService storage;
-
-  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-  ar.edu.utn.frvm.typeit.bemol_api.auth.services.SessionRevocationService sessionRevocation;
-
   @BeforeEach
   void authenticateManagementOperations() {
     authenticatePlatformAdministrator();
@@ -96,14 +90,14 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
   @Test
   void auditsPeriodAdmissionDocumentsAndEnrollmentAsOneTransactionalWorkflow() throws Exception {
     org.mockito.Mockito.doReturn(true)
-        .when(storage)
+        .when(storageService)
         .deletePhysicalFile(org.mockito.ArgumentMatchers.anyString());
     org.mockito.Mockito.doReturn(
             new ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService.PresignedUpload(
                 "https://r2.example/put",
                 Instant.parse("2026-09-24T12:10:00Z"),
                 Map.of("Content-Type", "application/pdf")))
-        .when(storage)
+        .when(storageService)
         .presignUpload(
             org.mockito.ArgumentMatchers.anyString(),
             org.mockito.ArgumentMatchers.anyString(),
@@ -112,7 +106,7 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
     org.mockito.Mockito.doReturn(
             new ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService.ObjectMetadata(
                 "application/pdf", 128L))
-        .when(storage)
+        .when(storageService)
         .headObject(org.mockito.ArgumentMatchers.anyString());
     final var f = fixture(false);
     final UUID planId =
@@ -238,7 +232,7 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
                 .ConfirmGuardianAttachmentUploadRequest(
                 presignedSupport.storageKey(), "archivo-privado.pdf", "application/pdf", 128L));
     guardianAttachments.delete(f.institutionId(), request.personId(), linkId, support.id());
-    org.mockito.Mockito.verify(storage).deletePhysicalFile(presignedSupport.storageKey());
+    org.mockito.Mockito.verify(storageService).deletePhysicalFile(presignedSupport.storageKey());
     assertThat(auditActions(support.id()))
         .containsExactlyInAnyOrder("GUARDIAN_ATTACHMENT_UPLOADED", "GUARDIAN_ATTACHMENT_DELETED");
     assertThat(
@@ -343,12 +337,11 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
         .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
 
     final var actor = overrideActor(f, f.pathId(), draft(f, "00015002").personId());
-    http.perform(
+    performWithCurrentAuth(
             MockMvcRequestBuilders.get(
                     "/api/v1/institutions/{id}/enrollment-applications/{applicationId}/prerequisite-override-courses",
                     f.institutionId(),
                     draft.applicationId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .param("search", "curso")
                 .param("size", "1"))
         .andExpect(MockMvcResultMatchers.status().isOk())
@@ -359,10 +352,9 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
         new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(first), "Autorización fundada");
     final var endpoint =
         "/api/v1/institutions/{id}/enrollment-applications/{applicationId}/courses/{courseId}/prerequisite-overrides";
-    http.perform(
+    performWithCurrentAuth(
             MockMvcRequestBuilders.post(
                     endpoint, f.institutionId(), draft.applicationId(), f.courseId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .contentType("application/json")
                 .content(
                     """
@@ -370,10 +362,9 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
                 """
                         .formatted(decision.requestId(), first)))
         .andExpect(MockMvcResultMatchers.status().isBadRequest());
-    http.perform(
+    performWithCurrentAuth(
             MockMvcRequestBuilders.post(
                     endpoint, f.institutionId(), draft.applicationId(), f.courseId())
-                .principal(SecurityContextHolder.getContext().getAuthentication())
                 .contentType("application/json")
                 .content(
                     """
@@ -461,7 +452,7 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
               assertThat(record.authorityPersonId()).isEqualTo(actor);
               assertThat(record.studentId()).isEqualTo(firstStudent);
               assertThat(record.requirements())
-                  .extracting(AcademicRequirementResponse::prerequisiteId)
+                  .extracting(requirement -> requirement.prerequisiteId())
                   .containsExactly(prerequisite);
             });
     assertThat(auditActions(enrolled.id()))
@@ -568,6 +559,39 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
         .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
   }
 
+  @Test
+  void requiresEveryPendingPrerequisiteBeforeAddingTheCourseToTheDraft() {
+    final var f = fixture(false);
+    final var first = prerequisite(f, 2);
+    final var second = prerequisite(f, 3);
+    final var draft = draft(f, "00015301");
+    overrideActor(f, f.pathId(), draft(f, "00015302").personId());
+
+    assertThatThrownBy(
+            () ->
+                overrides.authorizeSelection(
+                    f.institutionId(),
+                    draft.applicationId(),
+                    f.courseId(),
+                    new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(first), "Parcial")))
+        .isInstanceOf(EnrollmentValidationException.class)
+        .hasMessage(EnrollmentMessages.ACADEMIC_REQUIREMENTS_PENDING);
+    assertThat(
+            overrides
+                .applicationContext(f.institutionId(), draft.applicationId(), f.courseId())
+                .selectionId())
+        .isNull();
+
+    overrides.authorizeSelection(
+        f.institutionId(),
+        draft.applicationId(),
+        f.courseId(),
+        new PrerequisiteOverrideRequest(UUID.randomUUID(), Set.of(first, second), "Completa"));
+    authenticatePlatformAdministrator();
+    select(draft, f.courseId());
+    assertThat(childId(draft)).isNotNull();
+  }
+
   private UUID prerequisite(Fixture f, int order) {
     return tx(
         () -> {
@@ -635,7 +659,7 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
     return actor;
   }
 
-  private void grant(Fixture f, UUID actor, UUID path, List<String> permissions) {
+  private void grant(Fixture f, UUID actor, @Nullable UUID path, List<String> permissions) {
     final var role = UUID.randomUUID();
     final var assignment = UUID.randomUUID();
     jdbcTemplate.update(
@@ -676,12 +700,7 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
   }
 
   private void authenticateActor(Fixture f, UUID actor) {
-    final var principal =
-        new JwtAuthenticatedUser(
-            UUID.randomUUID(), actor, "00015900", f.institutionId(), UUID.randomUUID(), "test");
-    SecurityContextHolder.getContext()
-        .setAuthentication(
-            new TestingAuthenticationToken(principal, "", "ROLE_INSTITUTIONAL_USER"));
+    authenticateInstitutionalSession(f.institutionId(), actor, "00015900");
   }
 
   private EnrollmentAttachmentResponse uploadEnrollmentAttachment(
@@ -1171,40 +1190,36 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
                       institution, em.find(CourseClass.class, f.classId()), person));
               return person.getId();
             });
-    final var principal =
-        new JwtAuthenticatedUser(
-            UUID.randomUUID(), teacher, "00009001", f.institutionId(), UUID.randomUUID(), "test");
     final var authentication =
-        new TestingAuthenticationToken(principal, "", "ROLE_INSTITUTIONAL_USER");
-    SecurityContextHolder.getContext().setAuthentication(authentication);
+        authenticateInstitutionalSession(f.institutionId(), teacher, "00009001");
     try {
       http.perform(
               MockMvcRequestBuilders.get(
                       "/api/v1/institutions/{id}/teacher/classes", f.institutionId())
-                  .principal(authentication))
+                  .with(authentication(authentication)))
           .andExpect(MockMvcResultMatchers.status().isOk())
           .andExpect(MockMvcResultMatchers.jsonPath("$.items.length()").value(1));
       http.perform(
               MockMvcRequestBuilders.get(
                       "/api/v1/institutions/{id}/course-enrollments", f.institutionId())
-                  .principal(authentication))
+                  .with(authentication(authentication)))
           .andExpect(MockMvcResultMatchers.status().isForbidden());
       final String detail =
           "/api/v1/institutions/{id}/teacher/classes/{classId}/enrollments/{enrollmentId}";
       http.perform(
               MockMvcRequestBuilders.get(detail, f.institutionId(), f.classId(), enrollment.id())
-                  .principal(authentication))
+                  .with(authentication(authentication)))
           .andExpect(MockMvcResultMatchers.status().isOk())
           .andExpect(MockMvcResultMatchers.jsonPath("$.id").value(enrollment.id().toString()));
       http.perform(
               MockMvcRequestBuilders.get(
                       detail + "/history", f.institutionId(), f.classId(), enrollment.id())
-                  .principal(authentication))
+                  .with(authentication(authentication)))
           .andExpect(MockMvcResultMatchers.status().isOk());
       http.perform(
               MockMvcRequestBuilders.get(
                       detail, f.institutionId(), UUID.randomUUID(), enrollment.id())
-                  .principal(authentication))
+                  .with(authentication(authentication)))
           .andExpect(MockMvcResultMatchers.status().isForbidden());
       http.perform(
               MockMvcRequestBuilders.patch(
@@ -1212,14 +1227,14 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
                       f.institutionId(),
                       UUID.randomUUID(),
                       enrollment.id())
-                  .principal(authentication)
+                  .with(authentication(authentication))
                   .contentType("application/json")
                   .content("{\"status\":\"PASSED\",\"reason\":\"Resultado\"}"))
           .andExpect(MockMvcResultMatchers.status().isForbidden());
       http.perform(
               MockMvcRequestBuilders.patch(
                       detail + "/academic-status", f.institutionId(), f.classId(), enrollment.id())
-                  .principal(authentication)
+                  .with(authentication(authentication))
                   .contentType("application/json")
                   .content("{\"status\":\"PASSED\",\"reason\":\"Resultado\"}"))
           .andExpect(MockMvcResultMatchers.status().isOk())
@@ -1227,7 +1242,7 @@ class CourseEnrollmentFlowPostgresIntegrationTest extends DatabaseMigrationTestS
       http.perform(
               MockMvcRequestBuilders.get(
                       "/api/v1/institutions/{id}/teacher/classes", UUID.randomUUID())
-                  .principal(authentication))
+                  .with(authentication(authentication)))
           .andExpect(MockMvcResultMatchers.status().isForbidden());
     } finally {
       SecurityContextHolder.clearContext();

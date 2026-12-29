@@ -11,59 +11,49 @@ import java.time.Instant;
 import java.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 
-record DemographicReportPeriod(LocalDate startDate, LocalDate endDate, Instant asOf) {
+record DemographicReportPeriod(LocalDate endDate, Instant asOf) {
   static DemographicReportPeriod resolve(
       final AcademicYear year, final DemographicReportQuery query, final Instant now) {
     if (year.getStatus() == AcademicYearStatus.PLANNED) {
       throw new DemographicReportException(DemographicReportMessages.DEMOGRAPHIC_YEAR_PLANNED);
     }
-    final var start = configuredDate(year.getStartDate(), query.startDate());
-    if (start.getYear() != year.getYear()) {
-      throw invalid();
-    }
     if (year.getStatus() == AcademicYearStatus.CLOSED) {
-      final var end = configuredDate(year.getEndDate(), query.endDate());
-      if (start.isAfter(end) || end.getYear() > year.getYear() + 1) {
-        throw invalid();
-      }
-      final var cutoff = startOf(end.plusDays(1));
+      final var end = closingDate(year, query.endDate());
+      final var cutoff = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
       if (query.asOf() != null && !query.asOf().equals(cutoff)) {
         throw invalid();
       }
-      return new DemographicReportPeriod(start, end, cutoff);
+      return new DemographicReportPeriod(end, cutoff);
     }
 
     final var cutoff = query.asOf() == null ? now : query.asOf();
-    if (cutoff.isAfter(now) || cutoff.isBefore(startOf(start))) {
+    if (cutoff.isAfter(now)) {
       throw invalid();
     }
     final var end = cutoff.atZone(BUSINESS_ZONE).toLocalDate();
     if (query.endDate() != null && !query.endDate().equals(end)) {
       throw invalid();
     }
-    return new DemographicReportPeriod(start, end, cutoff);
+    return new DemographicReportPeriod(end, cutoff);
   }
 
-  Instant startsAt() {
-    return startOf(startDate);
-  }
-
-  private static Instant startOf(final LocalDate date) {
-    return date.atStartOfDay(BUSINESS_ZONE).toInstant();
-  }
-
-  private static LocalDate configuredDate(
-      final @Nullable LocalDate configured, final @Nullable LocalDate requested) {
-    if (configured != null) {
-      if (requested != null && !requested.equals(configured)) {
-        throw invalid();
-      }
-      return configured;
+  private static LocalDate closingDate(
+      final AcademicYear year, final @Nullable LocalDate requested) {
+    final var configured = year.getEndDate();
+    if (configured != null && requested != null && !requested.equals(configured)) {
+      throw invalid();
     }
-    if (requested == null) {
-      throw new DemographicReportException(DemographicReportMessages.DEMOGRAPHIC_DATES_REQUIRED);
+    final var end = configured == null ? requested : configured;
+    if (end == null) {
+      throw new DemographicReportException(DemographicReportMessages.DEMOGRAPHIC_END_DATE_REQUIRED);
     }
-    return requested;
+
+    final var start = year.getStartDate();
+    final var endsBeforeStart = start != null && end.isBefore(start);
+    if (endsBeforeStart || end.getYear() < year.getYear() || end.getYear() > year.getYear() + 1) {
+      throw invalid();
+    }
+    return end;
   }
 
   private static DemographicReportException invalid() {

@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.CacheControl;
@@ -54,8 +55,8 @@ public class ApplicationReportController {
   public ResponseEntity<PaginatedResponse<Level>> levels(
       @PathVariable final UUID institutionId,
       @Valid @ModelAttribute final ApplicationReportQuery query,
-      @RequestParam(required = false) final UUID id,
-      @RequestParam(required = false) @Size(max = 100) final String search,
+      @RequestParam(required = false) final @Nullable UUID id,
+      @RequestParam(required = false) @Size(max = 100) final @Nullable String search,
       @PageableDefault(size = 20) final Pageable page) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())

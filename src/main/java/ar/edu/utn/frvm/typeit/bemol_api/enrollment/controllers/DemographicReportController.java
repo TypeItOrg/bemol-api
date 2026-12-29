@@ -67,7 +67,7 @@ public class DemographicReportController {
       @Valid @ModelAttribute final DemographicReportQuery query) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
-        .body(export.pdfData(reports.report(institutionId, query)));
+        .body(export.pdfData(institutionId, reports.report(institutionId, query)));
   }
 
   @GetMapping(value = "/export/xlsx", version = Version.V1)

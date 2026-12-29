@@ -69,7 +69,7 @@ public class InstrumentReportUseCase {
             normalize(search),
             access.institutional(),
             paths(access),
-            pageWithoutSort(pageable)));
+            ReportPages.unsorted(pageable)));
   }
 
   @Transactional(readOnly = true)
@@ -88,7 +88,7 @@ public class InstrumentReportUseCase {
             instrumentId,
             normalize(search),
             access,
-            pageWithoutSort(pageable)));
+            ReportPages.unsorted(pageable)));
   }
 
   @Transactional(readOnly = true)
@@ -126,9 +126,10 @@ public class InstrumentReportUseCase {
     final var instrument = selectedInstrument(scope, trainingPathId);
 
     final var roster =
-        detailService.roster(scope, classId, status, academicStatus, pageWithoutSort(pageable));
+        detailService.roster(
+            scope, classId, status, academicStatus, ReportPages.unsorted(pageable));
     return new InstrumentReportDetailResponse(
-        instrument, roster.enrollments(), roster.selectedClassLabel());
+        instrument, roster.enrollments(), roster.selectedClass());
   }
 
   @Transactional(readOnly = true)
@@ -140,7 +141,7 @@ public class InstrumentReportUseCase {
       final Pageable pageable) {
     final var scope = detailScope(institutionId, academicYearId, trainingPathId, instrumentId);
     selectedInstrument(scope, trainingPathId);
-    return detailService.classes(scope, pageWithoutSort(pageable));
+    return detailService.classes(scope, ReportPages.unsorted(pageable));
   }
 
   InstrumentEnrollmentCountResponse instrument(
@@ -178,7 +179,7 @@ public class InstrumentReportUseCase {
             paths(catalog),
             PageRequest.of(0, 1))
         .stream()
-        .map(InstrumentEnrollmentCountResponse::withoutOffer)
+        .map(instrument -> instrument.withoutOffer())
         .findFirst()
         .orElseThrow(InstrumentNotFoundException::new);
   }
@@ -234,10 +235,6 @@ public class InstrumentReportUseCase {
 
   private Set<UUID> paths(final PermissionAccess access) {
     return access.institutional() ? UNRESTRICTED_PATHS : access.trainingPathIds();
-  }
-
-  private Pageable pageWithoutSort(final Pageable pageable) {
-    return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
   }
 
   private @Nullable String normalize(final @Nullable String search) {

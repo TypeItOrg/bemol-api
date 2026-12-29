@@ -37,6 +37,7 @@ public class SpaceResultExportUseCase {
   private final StudyPlanRepository plans;
   private final AcademicLevelRepository levels;
   private final ReportWorkbookWriter workbook;
+  private final ReportPdfDataFactory pdfData;
   private final Clock clock;
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -47,7 +48,7 @@ public class SpaceResultExportUseCase {
     }
     final var rows = new ArrayList<List<Object>>();
     data.readRows().accept(rows::add);
-    return new ReportExport.PdfData(data.report(), rows);
+    return pdfData.create(institutionId, data.report(), rows);
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -86,7 +87,7 @@ public class SpaceResultExportUseCase {
         row ->
             List.of(
                 row.name(),
-                planLabel(row.studyPlanName(), row.studyPlanVersion()),
+                InstrumentExportRows.plan(row.studyPlanName(), row.studyPlanVersion()),
                 row.trainingPathName(),
                 row.academicLevelName() == null ? "Sin nivel" : row.academicLevelName(),
                 row.regularizedCount(),
@@ -99,7 +100,9 @@ public class SpaceResultExportUseCase {
     final var filters = filters(institutionId, query);
     final var space = first.space();
     filters.put("Espacio", space.name());
-    filters.put("Plan del espacio", planLabel(space.studyPlanName(), space.studyPlanVersion()));
+    filters.put(
+        "Plan del espacio",
+        InstrumentExportRows.plan(space.studyPlanName(), space.studyPlanVersion()));
     filters.put("Trayecto del espacio", space.trainingPathName());
     filters.put(
         "Nivel del espacio",
@@ -111,7 +114,7 @@ public class SpaceResultExportUseCase {
             : "Regularizados");
     filters.put("Orden", "Apellido y nombre");
     return source(
-        "Resultados por espacio curricular · Nómina",
+        "Nómina por espacio curricular",
         "resultados-nomina",
         cutoff,
         filters,
@@ -133,20 +136,16 @@ public class SpaceResultExportUseCase {
           plans
               .findByIdAndInstitution_Id(query.studyPlanId(), institutionId)
               .orElseThrow(StudyPlanNotFoundException::new);
-      filters.put("Plan", planLabel(plan.getName(), plan.getVersionNumber()));
+      filters.put("Plan", InstrumentExportRows.plan(plan.getName(), plan.getVersionNumber()));
     }
     if (query.levelId() != null) {
       final var level =
           levels
               .findByIdAndStudyPlan_Institution_Id(query.levelId(), institutionId)
               .orElseThrow(AcademicLevelNotFoundException::new);
-      filters.put("Nivel", level.getName());
+      filters.put("Nivel", ReportLevelLabel.of(level));
     }
     return filters;
-  }
-
-  private static String planLabel(final String name, final int version) {
-    return name + " · v" + version;
   }
 
   private <T> Source source(

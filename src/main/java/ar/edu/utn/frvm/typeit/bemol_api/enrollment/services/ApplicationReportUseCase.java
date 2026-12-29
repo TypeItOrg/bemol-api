@@ -4,6 +4,8 @@ import static ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCod
 import static ar.edu.utn.frvm.typeit.bemol_api.common.time.BusinessDateProvider.BUSINESS_ZONE;
 import static ar.edu.utn.frvm.typeit.bemol_api.security.handlers.SecurityErrorMessages.DEFAULT_FORBIDDEN_MESSAGE;
 
+import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicYear;
+import ar.edu.utn.frvm.typeit.bemol_api.academic.enums.AcademicYearStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.exceptions.AcademicLevelNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.exceptions.AcademicYearNotFoundException;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.exceptions.TrainingPathNotFoundException;
@@ -34,7 +36,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -66,30 +67,25 @@ public class ApplicationReportUseCase {
             scope.paths(),
             status(query),
             query.levelId(),
-            scope.startsAt(),
-            scope.endsBefore(),
-            unsorted(page));
-    final var ids =
-        result.getContent().stream().map(ApplicationReportRepository.Row::getId).toList();
+            scope.asOf(),
+            ReportPages.unsorted(page));
+    final var ids = result.getContent().stream().map(row -> row.getId()).toList();
     final var associations =
         ids.isEmpty()
             ? Map.<UUID, List<ApplicationReportRepository.Association>>of()
             : applications.associations(institutionId, ids).stream()
-                .collect(
-                    Collectors.groupingBy(
-                        ApplicationReportRepository.Association::getApplicationId));
-    final var ageDate = scope.asOf().atZone(BUSINESS_ZONE).toLocalDate();
+                .collect(Collectors.groupingBy(association -> association.getApplicationId()));
     return new ApplicationReportResponse(
         scope.year(),
         scope.asOf(),
-        ageDate,
-        scope.startDate(),
-        scope.endsBefore().minusNanos(1).atZone(BUSINESS_ZONE).toLocalDate(),
+        scope.ageDate(),
         scope.pathName(),
         levelName,
         PaginatedResponse.from(
             result.map(
-                row -> toRow(row, ageDate, associations.getOrDefault(row.getId(), List.of())))));
+                row ->
+                    toRow(
+                        row, scope.ageDate(), associations.getOrDefault(row.getId(), List.of())))));
   }
 
   public PaginatedResponse<Level> levels(
@@ -109,11 +105,10 @@ public class ApplicationReportUseCase {
             scope.allPaths(),
             scope.paths(),
             status(query),
-            scope.startsAt(),
-            scope.endsBefore(),
+            scope.asOf(),
             id,
             search,
-            unsorted(page));
+            ReportPages.unsorted(page));
     return PaginatedResponse.from(options.map(level -> new Level(level.getId(), level.getName())));
   }
 
@@ -145,20 +140,21 @@ public class ApplicationReportUseCase {
       throw new EnrollmentValidationException(
           DemographicReportMessages.APPLICATION_REPORT_CUTOFF_INVALID);
     }
-    final var limit = asOf.plus(1, ChronoUnit.MICROS);
-    final var startDate = year.getStartDate();
-    final var startsAt = startDate == null ? Instant.EPOCH : startOf(startDate);
-    final var endsAt = year.getEndDate() == null ? limit : startOf(year.getEndDate().plusDays(1));
-    final var endsBefore = endsAt.isBefore(limit) ? endsAt : limit;
     return new Scope(
         year.getYear(),
         asOf,
-        startDate,
-        startsAt,
-        endsBefore,
+        ageDate(year, asOf),
         pathName,
         allPaths,
         allPaths ? UNRESTRICTED : scopePaths);
+  }
+
+  // Ages stay fixed once the cycle closes; late applications are still listed.
+  private static LocalDate ageDate(final AcademicYear year, final Instant asOf) {
+    final var date = asOf.atZone(BUSINESS_ZONE).toLocalDate();
+    final var end = year.getEndDate();
+    final boolean closed = year.getStatus() == AcademicYearStatus.CLOSED;
+    return closed && end != null && end.isBefore(date) ? end : date;
   }
 
   private String levelName(final UUID institutionId, final @Nullable UUID id, final Scope scope) {
@@ -169,11 +165,11 @@ public class ApplicationReportUseCase {
         levels
             .findByIdAndStudyPlan_Institution_Id(id, institutionId)
             .orElseThrow(AcademicLevelNotFoundException::new);
-    final var path = level.getStudyPlan().getTrainingPath();
-    if (!scope.allPaths() && !scope.paths().contains(path.getId())) {
+    final var pathId = level.getStudyPlan().getTrainingPath().getId();
+    if (!scope.allPaths() && !scope.paths().contains(pathId)) {
       throw new AcademicLevelNotFoundException();
     }
-    return level.getName() + " · " + path.getName();
+    return ReportLevelLabel.of(level);
   }
 
   private static Row toRow(
@@ -218,20 +214,10 @@ public class ApplicationReportUseCase {
     return query.applicationStatus() == null ? null : query.applicationStatus().name();
   }
 
-  private static Instant startOf(final LocalDate date) {
-    return date.atStartOfDay(BUSINESS_ZONE).toInstant();
-  }
-
-  private static PageRequest unsorted(final Pageable page) {
-    return PageRequest.of(page.getPageNumber(), page.getPageSize());
-  }
-
   private record Scope(
       int year,
       Instant asOf,
-      @Nullable LocalDate startDate,
-      Instant startsAt,
-      Instant endsBefore,
+      LocalDate ageDate,
       String pathName,
       boolean allPaths,
       Set<UUID> paths) {}

@@ -32,6 +32,7 @@ public class TeacherReportExportUseCase {
   private final TeacherReportUseCase reports;
   private final InstrumentExportMetadata metadata;
   private final ReportWorkbookWriter workbook;
+  private final ReportPdfDataFactory pdfData;
   private final Clock clock;
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -42,7 +43,7 @@ public class TeacherReportExportUseCase {
     }
     final var rows = new ArrayList<List<Object>>();
     source.readRows().accept(rows::add);
-    return new ReportExport.PdfData(source.report(), rows);
+    return pdfData.create(institutionId, source.report(), rows);
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -93,7 +94,7 @@ public class TeacherReportExportUseCase {
         final var filters = teacherFilters(institutionId, query, teacher);
         filters.put("Orden", "Espacio curricular y clase");
         yield source(
-            "Docentes · Clases",
+            "Clases por docente",
             "docentes-clases",
             cutoff,
             filters,
@@ -105,8 +106,7 @@ public class TeacherReportExportUseCase {
       case ROSTER -> {
         final var first = reports.roster(institutionId, query, PageRequest.of(0, BATCH));
         final var filters = teacherFilters(institutionId, query, first.teacher());
-        filters.put(
-            "Clase", first.selectedClassLabel() == null ? "Todas" : first.selectedClassLabel());
+        filters.put("Clase", InstrumentExportRows.selectedClass(first.selectedClass()));
         filters.put(
             "Estado",
             query.status() == null
@@ -119,7 +119,7 @@ public class TeacherReportExportUseCase {
                 : InstrumentExportRows.result(query.academicStatus()));
         filters.put("Orden", "Fecha de matrícula descendente");
         yield source(
-            "Docentes · Nómina",
+            "Nómina por docente",
             "docentes-nomina",
             cutoff,
             filters,

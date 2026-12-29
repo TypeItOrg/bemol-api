@@ -36,7 +36,7 @@ public class CourseCapacityService {
 
   public Set<UUID> findCoursesWithCapacity(final UUID institutionId, final List<Course> courses) {
     final var activeCourseIds =
-        courses.stream().filter(Course::isActive).map(Course::getId).toList();
+        courses.stream().filter(course -> course.isActive()).map(course -> course.getId()).toList();
     if (activeCourseIds.isEmpty()) {
       return Set.of();
     }
@@ -49,7 +49,7 @@ public class CourseCapacityService {
         .filter(
             courseClass ->
                 capacity.getOrDefault(courseClass.getId(), List.of()).stream()
-                    .anyMatch(CourseClassDayCapacity::hasCapacity))
+                    .anyMatch(day -> day.hasCapacity()))
         .map(courseClass -> courseClass.getCourse().getId())
         .collect(Collectors.toSet());
   }
@@ -60,7 +60,7 @@ public class CourseCapacityService {
       return Map.of();
     }
 
-    final var classIds = classes.stream().map(CourseClass::getId).toList();
+    final var classIds = classes.stream().map(courseClass -> courseClass.getId()).toList();
     final var days = courseClassDayRepository.findByCourseClass_IdIn(classIds);
     if (days.isEmpty()) {
       return Map.of();
@@ -89,7 +89,7 @@ public class CourseCapacityService {
                 courseClass ->
                     courseClass.getCourse().getAcademicSpace().getFormat()
                         == AcademicSpaceFormat.INDIVIDUAL)
-            .map(CourseClass::getId)
+            .map(courseClass -> courseClass.getId())
             .collect(Collectors.toSet());
     final var individualScheduleIds =
         schedules.stream()
@@ -114,8 +114,7 @@ public class CourseCapacityService {
                           range -> {
                             final var slots =
                                 slotsBySchedule.getOrDefault(range.getId(), List.of()).stream()
-                                    .sorted(
-                                        Comparator.comparing(CourseIndividualSlot::getStartTime))
+                                    .sorted(Comparator.comparing(slot -> slot.getStartTime()))
                                     .map(
                                         slot ->
                                             new CourseClassDayCapacity.Slot(

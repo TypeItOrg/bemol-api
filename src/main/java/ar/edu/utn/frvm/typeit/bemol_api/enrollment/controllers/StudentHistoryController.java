@@ -16,6 +16,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.StudentHistoryUseCas
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.CacheControl;
@@ -53,7 +54,7 @@ public class StudentHistoryController {
   @RequiresPermission(REPORT_STUDENT_HISTORY_READ)
   public ResponseEntity<PaginatedResponse<Student>> students(
       @PathVariable final UUID institutionId,
-      @RequestParam(required = false) final String search,
+      @RequestParam(required = false) final @Nullable String search,
       @PageableDefault(size = 20) final Pageable page) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
@@ -66,8 +67,8 @@ public class StudentHistoryController {
       @PathVariable final UUID institutionId,
       @Valid @ModelAttribute final StudentHistoryQuery query,
       @RequestParam final StudentHistoryOption.Kind kind,
-      @RequestParam(required = false) final UUID optionId,
-      @RequestParam(required = false) final String search,
+      @RequestParam(required = false) final @Nullable UUID optionId,
+      @RequestParam(required = false) final @Nullable String search,
       @PageableDefault(size = 20) final Pageable page) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
