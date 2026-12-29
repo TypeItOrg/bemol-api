@@ -28,6 +28,36 @@ public interface CourseRepository
       """)
   List<Course> findAuditContextByIds(@Param("ids") List<UUID> ids);
 
+  @Query(
+      """
+      SELECT course FROM Course course
+      WHERE course.institution.id = :institutionId AND course.deletedAt IS NULL
+        AND course.status IN (ar.edu.utn.frvm.typeit.bemol_api.academic.enums.CourseStatus.ACTIVE,
+          ar.edu.utn.frvm.typeit.bemol_api.academic.enums.CourseStatus.CLOSED)
+        AND (:unrestricted = true OR course.trainingPathId IN :paths)
+        AND (:trainingPath IS NULL OR course.trainingPathId = :trainingPath)
+        AND (:year IS NULL OR course.academicYear.year = :year)
+      ORDER BY course.id
+      """)
+  List<Course> findForImport(
+      UUID institutionId,
+      @Nullable UUID trainingPath,
+      @Nullable Integer year,
+      boolean unrestricted,
+      List<UUID> paths,
+      Pageable pageable);
+
+  @Query(
+      """
+      SELECT DISTINCT course.academicYear.year FROM Course course
+      WHERE course.institution.id = :institutionId AND course.deletedAt IS NULL
+        AND course.status IN (ar.edu.utn.frvm.typeit.bemol_api.academic.enums.CourseStatus.ACTIVE,
+          ar.edu.utn.frvm.typeit.bemol_api.academic.enums.CourseStatus.CLOSED)
+        AND (:unrestricted = true OR course.trainingPathId IN :paths)
+      ORDER BY course.academicYear.year DESC
+      """)
+  List<Integer> findImportYears(UUID institutionId, boolean unrestricted, List<UUID> paths);
+
   @EntityGraph(
       attributePaths = {
         "institution",

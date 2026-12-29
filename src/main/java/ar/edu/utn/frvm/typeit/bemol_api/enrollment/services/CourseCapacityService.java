@@ -90,8 +90,8 @@ public class CourseCapacityService {
     for (final var day : days) {
       final var daySchedules = schedulesByDay.getOrDefault(day.getId(), List.of());
       if (daySchedules.isEmpty()
-          || (day.getCapacity() != null
-              && occupiedByDay.getOrDefault(day.getId(), 0L) >= day.getCapacity())) {
+          || CourseEnrollmentAvailability.dayFull(
+              day.getCapacity(), occupiedByDay.getOrDefault(day.getId(), 0L))) {
         continue;
       }
       final var courseId = day.getCourseClass().getCourse().getId();

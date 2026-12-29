@@ -18,6 +18,11 @@ public enum PermissionCode {
       PermissionScope.INSTITUTION,
       PermissionGroup.PEOPLE,
       "Crear usuarios"),
+  PEOPLE_STUDENT_IMPORT(
+      "institution:people-student:import",
+      PermissionScope.INSTITUTION,
+      PermissionGroup.PEOPLE,
+      "Importar personas y estudiantes"),
   INSTITUTION_PERSON_UPDATE_ANY(
       "institution:person:update-any",
       PermissionScope.INSTITUTION,
@@ -450,6 +455,11 @@ public enum PermissionCode {
       PermissionScope.INSTITUTION,
       PermissionGroup.ENROLLMENT,
       "Crear cursadas manuales"),
+  COURSE_ENROLLMENT_IMPORT(
+      "institution:course-enrollment:import",
+      PermissionScope.INSTITUTION,
+      PermissionGroup.ENROLLMENT,
+      "Importar cursadas"),
   COURSE_ENROLLMENT_WITHDRAW(
       "institution:course-enrollment:withdraw",
       PermissionScope.INSTITUTION,
@@ -522,6 +532,7 @@ public enum PermissionCode {
           ENROLLMENT_APPLICATION_REJECT,
           COURSE_ENROLLMENT_READ,
           COURSE_ENROLLMENT_CREATE,
+          COURSE_ENROLLMENT_IMPORT,
           COURSE_ENROLLMENT_WITHDRAW,
           COURSE_ENROLLMENT_ACADEMIC_STATUS_UPDATE,
           COURSE_ENROLLMENT_GRADE_READ,

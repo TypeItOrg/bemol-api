@@ -76,6 +76,42 @@ public class CreatePersonUseCase {
             .birthDate(request.birthDate())
             .build();
 
+    person = persistPerson(person);
+    assignPersonSystemRoleUseCase.execute(person, role);
+    accounts.invite(institutionId, person.getId(), request.email());
+
+    final var details =
+        AuditChangeDetails.change("Persona", AuditSnapshot.empty(), person.auditSnapshot(role));
+    auditEventRecorder.recordCurrentActor(
+        institution,
+        person.getId(),
+        InstitutionalAuditAction.PERSON_CREATED,
+        Person.AUDIT_TYPE,
+        person.getId(),
+        AuditOrigin.administration(),
+        details);
+
+    return PersonResponse.from(person);
+  }
+
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  public Person registerWithoutAccount(final Person draft) {
+    final var person = persistPerson(draft);
+    final var details =
+        AuditChangeDetails.change(
+            "Persona", AuditSnapshot.empty(), person.auditSnapshotWithoutAccount());
+    auditEventRecorder.recordCurrentActor(
+        person.getInstitution(),
+        person.getId(),
+        InstitutionalAuditAction.PERSON_CREATED,
+        Person.AUDIT_TYPE,
+        person.getId(),
+        AuditOrigin.administration(),
+        details);
+    return person;
+  }
+
+  private Person persistPerson(Person person) {
     final var violations = validator.validate(person);
     if (!violations.isEmpty()) {
       throw new ConstraintViolationException(violations);
@@ -93,20 +129,6 @@ public class CreatePersonUseCase {
       throw exception;
     }
 
-    assignPersonSystemRoleUseCase.execute(person, role);
-    accounts.invite(institutionId, person.getId(), request.email());
-
-    final var details =
-        AuditChangeDetails.change("Persona", AuditSnapshot.empty(), person.auditSnapshot(role));
-    auditEventRecorder.recordCurrentActor(
-        institution,
-        person.getId(),
-        InstitutionalAuditAction.PERSON_CREATED,
-        Person.AUDIT_TYPE,
-        person.getId(),
-        AuditOrigin.administration(),
-        details);
-
-    return PersonResponse.from(person);
+    return person;
   }
 }

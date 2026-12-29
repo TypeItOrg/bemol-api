@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 public enum InstitutionalAuditAction implements AuditOperation {
   PERSON_AUTONOMY_GRANTED(Modules.USERS, "Autonomía personal otorgada"),
   PERSON_CREATED(Modules.USERS, "Persona creada"),
+  DATA_IMPORT_COMPLETED(Modules.INSTITUTIONS, "Importación masiva confirmada"),
   PERSON_OWN_ACCESS_INVITED(Modules.USERS, "Acceso propio invitado"),
   PERSON_OWN_ACCESS_INVITATION_CANCELLED(Modules.USERS, "Invitación de acceso cancelada"),
   PERSON_OWN_ACCESS_CHANGED(Modules.USERS, "Acceso propio modificado"),
@@ -73,7 +74,8 @@ public enum InstitutionalAuditAction implements AuditOperation {
           PersonGuardian.AUDIT_TYPE,
           PersonGuardianAttachment.AUDIT_TYPE,
           Person.AUDIT_TYPE,
-          Institution.AUDIT_TYPE);
+          Institution.AUDIT_TYPE,
+          new AuditResource("DATA_IMPORT", "Importación masiva"));
     }
   }
 }

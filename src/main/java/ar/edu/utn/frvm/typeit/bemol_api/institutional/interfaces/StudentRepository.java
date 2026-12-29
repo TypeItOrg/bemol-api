@@ -17,7 +17,19 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 
   Optional<Student> findByInstitution_IdAndPerson_Id(UUID institutionId, UUID personId);
 
+  java.util.List<Student> findByInstitution_IdAndPerson_IdIn(
+      UUID institutionId, java.util.Collection<UUID> personIds);
+
   Optional<Student> findByIdAndInstitution_Id(UUID studentId, UUID institutionId);
+
+  @EntityGraph(attributePaths = "person")
+  java.util.List<Student>
+      findByInstitution_IdAndPerson_DeletedFalseOrderByPerson_LastNameAscPerson_FirstNameAscIdAsc(
+          UUID institutionId);
+
+  @EntityGraph(attributePaths = "person")
+  java.util.List<Student> findByInstitution_IdAndIdInAndPerson_DeletedFalse(
+      UUID institutionId, java.util.Collection<UUID> ids);
 
   @EntityGraph(attributePaths = "person")
   Page<Student> findByInstitution_IdAndStatusOrderByPerson_LastNameAsc(

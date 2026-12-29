@@ -67,6 +67,8 @@ public final class DefaultRolePermissions {
               PermissionCode.INSTITUTION_ROLE_REVOKE,
               PermissionCode.INSTITUTION_PERSON_READ_ANY,
               PermissionCode.INSTITUTION_PERSON_CREATE,
+              PermissionCode.PEOPLE_STUDENT_IMPORT,
+              PermissionCode.COURSE_ENROLLMENT_IMPORT,
               PermissionCode.INSTITUTION_PERSON_UPDATE_ANY,
               PermissionCode.INSTITUTION_PERSON_DELETE,
               PermissionCode.INSTITUTION_READ,

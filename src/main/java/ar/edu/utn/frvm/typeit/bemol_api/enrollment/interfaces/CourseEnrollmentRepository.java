@@ -36,6 +36,9 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
       @Param("id") UUID id, @Param("institutionId") UUID institutionId);
 
   @EntityGraph(attributePaths = {"student", "student.person", "course", "courseClass"})
+  List<CourseEnrollment> findByInstitution_IdAndStudent_IdAndCourse_Id(
+      UUID institutionId, UUID studentId, UUID courseId);
+
   Page<CourseEnrollment> findByInstitution_IdAndStudent_Id(
       UUID institutionId, UUID studentId, Pageable pageable);
 

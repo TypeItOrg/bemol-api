@@ -18,6 +18,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.EnrollmentApplicat
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseEnrollmentResponse;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CreateManualCourseEnrollmentRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.EnrollApplicationCourseRequest;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ImportedEnrollmentStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.StudentRepository;
 import java.time.Clock;
 import java.util.UUID;
@@ -67,6 +68,71 @@ public class CreateCourseEnrollmentUseCase {
     availability.requireAvailable(institutionId, student, course, assignments);
 
     final var enrollment =
+        persistDirect(
+            institution,
+            student,
+            course,
+            courseClass,
+            assignments,
+            "MANUAL_ENROLLMENT",
+            authorityPersonId);
+    approvals.reevaluateApprovedPendingForCourse(institutionId, course.getId());
+
+    return responses.from(enrollment);
+  }
+
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  public CourseEnrollment imported(
+      ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution institution,
+      ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Student student,
+      ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Course course,
+      ar.edu.utn.frvm.typeit.bemol_api.academic.entities.CourseClass courseClass,
+      java.util.List<CourseEnrollmentSchedules.Assignment> assignments,
+      ImportedEnrollmentStatus status,
+      UUID authorityPersonId) {
+    if (!status.isHistorical()) {
+      eligibility.requireEligible(institution.getId(), student.getPerson().getId(), course);
+      availability.requireAvailable(institution.getId(), student, course, assignments);
+      return persistDirect(
+          institution,
+          student,
+          course,
+          courseClass,
+          assignments,
+          "IMPORTED_ENROLLMENT",
+          authorityPersonId);
+    }
+
+    var now = clock.instant();
+    var enrollment =
+        CourseEnrollment.create(
+            institution, student, course, courseClass, CourseEnrollmentSource.MANUAL, null, now);
+    status.apply(enrollment, now, authorityPersonId);
+    enrollments.save(enrollment);
+    schedules.persistHistorical(institution, enrollment, assignments, now);
+    journal.record(
+        institution,
+        enrollment,
+        null,
+        enrollment.getStatus(),
+        null,
+        enrollment.getAcademicStatus(),
+        "IMPORTED_ENROLLMENT",
+        enrollment.getActionReason(),
+        authorityPersonId);
+    journal.flush();
+    return enrollment;
+  }
+
+  private CourseEnrollment persistDirect(
+      ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution institution,
+      ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Student student,
+      ar.edu.utn.frvm.typeit.bemol_api.academic.entities.Course course,
+      ar.edu.utn.frvm.typeit.bemol_api.academic.entities.CourseClass courseClass,
+      java.util.List<CourseEnrollmentSchedules.Assignment> assignments,
+      String operation,
+      @Nullable UUID authorityPersonId) {
+    final var enrollment =
         CourseEnrollment.create(
             institution,
             student,
@@ -84,13 +150,11 @@ public class CreateCourseEnrollmentUseCase {
         CourseEnrollmentStatus.ENROLLED,
         null,
         AcademicEnrollmentStatus.IN_PROGRESS,
-        "MANUAL_ENROLLMENT",
+        operation,
         null,
         authorityPersonId);
     journal.flush();
-    approvals.reevaluateApprovedPendingForCourse(institutionId, course.getId());
-
-    return responses.from(enrollment);
+    return enrollment;
   }
 
   @Transactional

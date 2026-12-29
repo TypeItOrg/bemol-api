@@ -36,6 +36,18 @@ public record PermissionAccess(AccessScope accessScope, Set<UUID> trainingPathId
     return institutional() || coversOtherPaths;
   }
 
+  public PermissionAccess intersect(PermissionAccess other) {
+    if (institutional()) {
+      return other;
+    }
+    if (other.institutional()) {
+      return this;
+    }
+    Set<UUID> paths = new HashSet<>(trainingPathIds);
+    paths.retainAll(other.trainingPathIds);
+    return new PermissionAccess(AccessScope.TRAINING_PATHS, paths);
+  }
+
   public PermissionAccess union(PermissionAccess other) {
     if (institutional() || other.institutional()) {
       return institution();

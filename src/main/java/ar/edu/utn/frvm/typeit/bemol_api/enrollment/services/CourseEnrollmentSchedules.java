@@ -18,6 +18,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.CourseIndividualSl
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.CourseScheduleAssignmentRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -48,7 +49,10 @@ public class CourseEnrollmentSchedules {
       LocalTime startTime,
       LocalTime endTime) {}
 
-  @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+  @Transactional(
+      readOnly = true,
+      propagation = Propagation.MANDATORY,
+      noRollbackFor = EnrollmentValidationException.class)
   public List<Assignment> resolve(
       final Course course,
       final CourseClass courseClass,
@@ -110,8 +114,25 @@ public class CourseEnrollmentSchedules {
       final Institution institution,
       final CourseEnrollment enrollment,
       final List<Assignment> resolved) {
-    for (final var assignment : resolved) {
-      assignments.save(
+    persistAssignments(institution, enrollment, resolved, null);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void persistHistorical(
+      Institution institution,
+      CourseEnrollment enrollment,
+      List<Assignment> resolved,
+      Instant releasedAt) {
+    persistAssignments(institution, enrollment, resolved, releasedAt);
+  }
+
+  private void persistAssignments(
+      Institution institution,
+      CourseEnrollment enrollment,
+      List<Assignment> resolved,
+      @Nullable Instant releasedAt) {
+    for (var assignment : resolved) {
+      var schedule =
           CourseEnrollmentSchedule.create(
               institution,
               enrollment,
@@ -119,7 +140,11 @@ public class CourseEnrollmentSchedules {
               assignment.slot(),
               assignment.dayOfWeek(),
               assignment.startTime(),
-              assignment.endTime()));
+              assignment.endTime());
+      if (releasedAt != null) {
+        schedule.release(releasedAt);
+      }
+      assignments.save(schedule);
     }
   }
 

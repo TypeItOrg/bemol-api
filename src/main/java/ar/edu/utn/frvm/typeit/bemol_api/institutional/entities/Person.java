@@ -72,7 +72,7 @@ import org.hibernate.annotations.DynamicUpdate;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
-@Builder
+@Builder(toBuilder = true)
 public class Person extends Auditable implements AuditSubject {
   public static final AuditResource AUDIT_TYPE = new AuditResource("PERSON", "Persona");
 
