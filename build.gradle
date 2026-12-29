@@ -71,7 +71,6 @@ spotless {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     maxHeapSize = '1g'
-    jvmArgs '-XX:TieredStopAtLevel=1'
     // Cache compilation, not the results of database and security tests.
     outputs.cacheIf { false }
     testLogging {
@@ -85,6 +84,7 @@ tasks.register('fastTest', Test) {
     description = 'Runs unit and slice tests without integration tests.'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
+    jvmArgs '-XX:TieredStopAtLevel=1'
     useJUnitPlatform {
         excludeTags 'integration'
     }
@@ -104,6 +104,53 @@ tasks.register('integrationTest', Test) {
     }
     systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$OrderAnnotation'
     shouldRunAfter tasks.named('fastTest')
+
+    def shardSpec = findProperty('integrationShard')?.toString()
+    if (shardSpec) {
+        def parts = shardSpec.split('/')
+        if (parts.length != 2) {
+            throw new GradleException("Invalid integrationShard '${shardSpec}', expected '<index>/<total>' (e.g. 1/4)")
+        }
+        int shardIndex = Integer.parseInt(parts[0])
+        int shardTotal = Integer.parseInt(parts[1])
+        if (shardIndex < 1 || shardIndex > shardTotal) {
+            throw new GradleException("Invalid integrationShard '${shardSpec}': index must be between 1 and ${shardTotal}")
+        }
+        def testRoot = file('src/test/java').toPath()
+        def integrationClasses = sourceSets.test.allJava.files
+            .findAll { f ->
+                def name = f.name
+                if (!name.endsWith('Test.java')
+                        || name == 'IntegrationTest.java'
+                        || name == 'FlywayPolicyIntegrationTest.java') {
+                    return false
+                }
+                def text = f.getText('UTF-8')
+                !text.contains('abstract class ') &&
+                    (name.endsWith('IntegrationTest.java')
+                        || text.contains('@IntegrationTest')
+                        || text.contains('extends DatabaseMigrationTestSupport'))
+            }
+            .collect { f ->
+                testRoot.relativize(f.toPath()).toString()
+                    .replace('\\', '/')
+                    .replace('.java', '')
+                    .replace('/', '.')
+            }
+            .sort()
+        def selected = []
+        integrationClasses.eachWithIndex { cls, idx ->
+            if ((idx % shardTotal) == (shardIndex - 1)) {
+                selected << cls
+            }
+        }
+        filter {
+            failOnNoMatchingTests = false
+            selected.each { cls ->
+                includeTestsMatching cls
+            }
+        }
+    }
 }
 
 apply from: "gradle/static-analysis.gradle"

@@ -15,10 +15,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  static-analysis:
+  static-analysis-checks:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [nullAway, ecj]
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -26,7 +30,8 @@ jobs:
           # The merge commit of a pull request and its base.
           fetch-depth: 2
 
-      - name: Set up analysis toolchains
+      - name: Set up Java 21 and 25 for NullAway
+        if: matrix.check == 'nullAway'
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -34,16 +39,29 @@ jobs:
             21
             25
 
+      - name: Set up Java 21 for ECJ
+        if: matrix.check == 'ecj'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          cache-read-only: ${{ matrix.check == 'ecj' || !(github.event_name == 'push' && github.ref_name == 'develop') }}
           gradle-home-cache-cleanup: true
 
-      - name: Check code structure, nullness and compiler warnings
-        run: ./gradlew --no-daemon --build-cache --continue codeStructureCheck staticAnalysis --profile
+      - name: Check code structure and NullAway nullness
+        if: matrix.check == 'nullAway'
+        run: ./gradlew --no-daemon --build-cache --continue codeStructureCheck nullAwayMain nullAwayTest --profile
+
+      - name: Check ECJ compiler warnings
+        if: matrix.check == 'ecj'
+        run: ./gradlew --no-daemon --build-cache --continue ecjMain ecjTest --profile
 
       - name: Verify existing Flyway migrations are immutable
-        if: github.event_name == 'pull_request'
+        if: matrix.check == 'nullAway' && github.event_name == 'pull_request'
         shell: bash
         run: |
           changed=$(git diff --name-only --diff-filter=MD HEAD^1 HEAD -- src/main/resources/db/migration/)
@@ -57,20 +75,28 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: static-analysis-reports
+          name: static-analysis-${{ matrix.check }}-reports
           path: |
             build/reports/static-analysis/
             build/reports/profile/
           if-no-files-found: ignore
 
-  test-suites:
+  static-analysis:
+    if: always()
+    needs: static-analysis-checks
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [fastTest, integrationTest]
+    steps:
+      - name: Require successful static analysis checks
+        env:
+          ANALYSIS_RESULT: ${{ needs.static-analysis-checks.result }}
+        run: test "$ANALYSIS_RESULT" = success
+
+  fast-test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -86,16 +112,40 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          cache-read-only: ${{ !(github.event_name == 'push' && github.ref_name == 'develop') }}
           gradle-home-cache-cleanup: true
 
       - name: Verify formatting and fast test suite
-        if: matrix.suite == 'fastTest'
         run: ./gradlew --no-daemon --build-cache spotlessCheck fastTest --profile
 
+      - name: Upload test and timing reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-fastTest-reports
+          path: |
+            build/test-results/fastTest/
+            build/reports/tests/fastTest/
+            build/reports/profile/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  integration-test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
       - name: Detect integration-sensitive changes
-        if: >-
-          matrix.suite == 'integrationTest' &&
-          github.event_name == 'pull_request' && github.base_ref == 'develop'
+        if: github.event_name == 'pull_request' && github.base_ref == 'develop'
         id: persistence-changes
         shell: bash
         run: |
@@ -108,9 +158,28 @@ jobs:
             echo "required=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Set up Java
+        if: >-
+          steps.persistence-changes.outputs.required == 'true' ||
+          (github.event_name == 'push' && github.ref_name == 'develop') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'staging')
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        if: >-
+          steps.persistence-changes.outputs.required == 'true' ||
+          (github.event_name == 'push' && github.ref_name == 'develop') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'staging')
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
       - name: Cache Testcontainers Docker images
         if: >-
-          matrix.suite == 'integrationTest' && (
+          matrix.shard == 1 && (
             steps.persistence-changes.outputs.required == 'true' ||
             (github.event_name == 'push' && github.ref_name == 'develop') ||
             (github.event_name == 'pull_request' && github.base_ref == 'staging'))
@@ -119,12 +188,22 @@ jobs:
           path: /tmp/testcontainers-images.tar
           key: testcontainers-images-${{ runner.os }}-${{ runner.arch }}-pg18-redis7-ryuk014
 
-      - name: Load or pull Testcontainers Docker images
+      - name: Restore Testcontainers Docker images
         if: >-
-          matrix.suite == 'integrationTest' && (
+          matrix.shard != 1 && (
             steps.persistence-changes.outputs.required == 'true' ||
             (github.event_name == 'push' && github.ref_name == 'develop') ||
             (github.event_name == 'pull_request' && github.base_ref == 'staging'))
+        uses: actions/cache/restore@v5
+        with:
+          path: /tmp/testcontainers-images.tar
+          key: testcontainers-images-${{ runner.os }}-${{ runner.arch }}-pg18-redis7-ryuk014
+
+      - name: Load or pull Testcontainers Docker images
+        if: >-
+          steps.persistence-changes.outputs.required == 'true' ||
+          (github.event_name == 'push' && github.ref_name == 'develop') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'staging')
         shell: bash
         run: |
           if [ -f /tmp/testcontainers-images.tar ]; then
@@ -134,37 +213,39 @@ jobs:
             docker pull redis:7-alpine &
             docker pull testcontainers/ryuk:0.14.0 &
             wait
-            docker save postgres:18-alpine redis:7-alpine testcontainers/ryuk:0.14.0 -o /tmp/testcontainers-images.tar
+            if [ "${{ matrix.shard }}" = "1" ]; then
+              docker save postgres:18-alpine redis:7-alpine testcontainers/ryuk:0.14.0 -o /tmp/testcontainers-images.tar
+            fi
           fi
 
-      - name: Run integration test suite
+      - name: Run integration test shard ${{ matrix.shard }}/4
         if: >-
-          matrix.suite == 'integrationTest' && (
-            steps.persistence-changes.outputs.required == 'true' ||
-            (github.event_name == 'push' && github.ref_name == 'develop') ||
-            (github.event_name == 'pull_request' && github.base_ref == 'staging'))
-        run: ./gradlew --no-daemon --build-cache integrationTest --profile
+          steps.persistence-changes.outputs.required == 'true' ||
+          (github.event_name == 'push' && github.ref_name == 'develop') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'staging')
+        run: ./gradlew --no-daemon --build-cache integrationTest -PintegrationShard=${{ matrix.shard }}/4 --profile
 
       - name: Upload test and timing reports
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: backend-${{ matrix.suite }}-reports
+          name: backend-integrationTest-shard-${{ matrix.shard }}-reports
           path: |
-            build/test-results/${{ matrix.suite }}/
-            build/reports/tests/${{ matrix.suite }}/
+            build/test-results/integrationTest/
+            build/reports/tests/integrationTest/
             build/reports/profile/
           if-no-files-found: ignore
           retention-days: 7
 
   test:
     if: always()
-    needs: test-suites
+    needs: [fast-test, integration-test]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
       - name: Require successful test suites
         env:
-          TEST_SUITES_RESULT: ${{ needs.test-suites.result }}
-        run: test "$TEST_SUITES_RESULT" = success
+          FAST_TEST_RESULT: ${{ needs.fast-test.result }}
+          INTEGRATION_TEST_RESULT: ${{ needs.integration-test.result }}
+        run: test "$FAST_TEST_RESULT" = success && test "$INTEGRATION_TEST_RESULT" = success
