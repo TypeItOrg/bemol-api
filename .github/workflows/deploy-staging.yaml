@@ -20,6 +20,22 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Build and extract layered JAR
+        run: |
+          ./gradlew --no-daemon --build-cache bootJar
+          java -Djarmode=tools -jar build/libs/*.jar extract --layers --launcher --destination build/extracted
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
@@ -34,13 +50,15 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          target: prod
+          target: prod-prebuilt
+          build-contexts: |
+            layers=build/extracted
           push: true
           tags: |
             ghcr.io/typeitorg/bemol-api:sha-${{ github.sha }}
             ghcr.io/typeitorg/bemol-api:${{ github.ref_name }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=bemol-api-prod
+          cache-to: type=gha,mode=min,scope=bemol-api-prod
 
   deploy-staging:
     needs: publish-image
