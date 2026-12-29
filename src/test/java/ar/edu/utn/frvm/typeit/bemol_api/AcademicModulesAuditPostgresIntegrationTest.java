@@ -54,8 +54,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateStudyPlanUseCase
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AssignPersonSystemRoleUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionRoleProvisioner;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
-import ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.InstitutionRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.PersonRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
@@ -65,16 +63,12 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @IntegrationTest
-@AutoConfigureMockMvc
 class AcademicModulesAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired CreateStudyPlanUseCase createPlan;
   @Autowired UpdateStudyPlanUseCase updatePlan;
@@ -101,8 +95,6 @@ class AcademicModulesAuditPostgresIntegrationTest extends DatabaseMigrationTestS
   @Autowired TransactionTemplate transaction;
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
-  @MockitoBean MailSender mailSender;
-  @MockitoSpyBean StorageService storageService;
 
   @Test
   void auditsAcademicModulesAndRelatedTeachersWithoutDuplicatingLifecycleEvents() throws Exception {

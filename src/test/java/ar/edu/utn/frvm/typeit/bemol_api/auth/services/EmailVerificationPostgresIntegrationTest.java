@@ -5,29 +5,22 @@ import static ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData.per
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import ar.edu.utn.frvm.typeit.bemol_api.audit.services.AuditEventRecorder;
-import ar.edu.utn.frvm.typeit.bemol_api.auth.config.EmailVerificationProperties;
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.InstitutionalEmailVerificationToken;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.InstitutionalPasswordResetToken;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.User;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.enums.EmailVerificationStatus;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.exceptions.InvalidEmailVerificationTokenException;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.interfaces.InstitutionalEmailVerificationTokenRepository;
-import ar.edu.utn.frvm.typeit.bemol_api.auth.interfaces.InstitutionalPasswordResetTokenRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.payloads.requests.ConfirmEmailVerificationRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.payloads.requests.ResendEmailVerificationRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.payloads.requests.ResetPasswordRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
-import ar.edu.utn.frvm.typeit.bemol_api.support.JpaAuditingTestConfig;
-import ar.edu.utn.frvm.typeit.bemol_api.support.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -35,71 +28,21 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({
-  JpaAuditingTestConfig.class,
-  AuditEventRecorder.class,
-  InstitutionalEmailVerificationUseCase.class,
-  ResetInstitutionalPasswordUseCase.class
-})
-@Testcontainers
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 @IntegrationTest
-class EmailVerificationPostgresIntegrationTest {
-  static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:18-alpine", "email_verification");
+class EmailVerificationPostgresIntegrationTest extends DatabaseMigrationTestSupport {
 
   @Autowired EntityManager em;
   @Autowired PlatformTransactionManager transactions;
   @Autowired InstitutionalEmailVerificationUseCase verification;
   @Autowired ResetInstitutionalPasswordUseCase resetPassword;
   @Autowired InstitutionalEmailVerificationTokenRepository tokens;
-  @Autowired InstitutionalPasswordResetTokenRepository resetTokens;
-
-  @MockitoBean
-  private ar.edu.utn.frvm.typeit.bemol_api.auth.services.InstitutionalHostContext hostContext;
-
-  @MockitoBean Clock clock;
-  @MockitoBean EmailVerificationProperties properties;
-  @MockitoBean PasswordEncoder encoder;
-  @MockitoBean SessionRevocationService sessions;
-  final Instant now = Instant.parse("2026-09-12T00:00:00Z");
-
-  @DynamicPropertySource
-  static void database(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-    registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-    registry.add("spring.flyway.enabled", () -> "true");
-    registry.add("spring.flyway.sql-migration-prefix", () -> "");
-  }
-
-  @BeforeEach
-  void setup() {
-    when(clock.instant()).thenReturn(now);
-    when(clock.getZone()).thenReturn(ZoneOffset.UTC);
-    when(properties.tokenExpiration()).thenReturn(Duration.ofHours(24));
-    when(properties.resendInterval()).thenReturn(Duration.ofMinutes(1));
-  }
+  @Autowired PasswordEncoder encoder;
 
   <T> T tx(Supplier<T> action) {
     return new TransactionTemplate(transactions).execute(status -> action.get());
@@ -108,6 +51,7 @@ class EmailVerificationPostgresIntegrationTest {
   record Fixture(UUID userId, UUID institutionId, String document, String raw) {}
 
   Fixture fixture() {
+    final Instant now = Instant.now();
     return tx(
         () -> {
           final var institution = createInstitution(em, "verify-" + UUID.randomUUID());
@@ -136,6 +80,7 @@ class EmailVerificationPostgresIntegrationTest {
   @Test
   void enforcesUniqueTokenPerUserWithoutReplacingExistingToken() {
     final Fixture f = fixture();
+    final Instant now = Instant.now();
     assertThatThrownBy(
             () ->
                 tx(
@@ -214,6 +159,7 @@ class EmailVerificationPostgresIntegrationTest {
   @Test
   void concurrentResendsLeaveOneFreshToken() throws Exception {
     final Fixture f = fixture();
+    final Instant beforeResend = Instant.now().minusSeconds(1);
     try (final var executor = Executors.newFixedThreadPool(2)) {
       final var first =
           executor.submit(
@@ -229,7 +175,7 @@ class EmailVerificationPostgresIntegrationTest {
       second.get(15, TimeUnit.SECONDS);
     }
     assertThat(tx(() -> tokens.findByUser_Id(f.userId()).orElseThrow().getIssuedAt()))
-        .isEqualTo(now);
+        .isAfter(beforeResend);
     assertThat(
             tx(
                 () ->
@@ -273,16 +219,17 @@ class EmailVerificationPostgresIntegrationTest {
               InstitutionalPasswordResetToken.builder()
                   .user(em.find(User.class, f.userId()))
                   .tokenHash(RequestInstitutionalPasswordRecoveryUseCase.hash(f.raw() + "-reset"))
-                  .expiresAt(now.plusSeconds(600))
+                  .expiresAt(Instant.now().plusSeconds(600))
                   .build());
           return null;
         });
-    when(encoder.encode("password123")).thenReturn("new-hash");
     resetPassword.execute(
         new ResetPasswordRequest(f.raw() + "-reset", "password123", "password123"));
-    assertThat(tx(() -> em.find(User.class, f.userId()).getPassword())).isEqualTo("new-hash");
+    assertThat(
+            encoder.matches("password123", tx(() -> em.find(User.class, f.userId()).getPassword())))
+        .isTrue();
     assertThat(tx(() -> em.find(User.class, f.userId()).isEnabled())).isFalse();
-    verify(sessions).revokeInstitutionalSessionsForUser(f.userId());
+    verify(sessionRevocation).revokeInstitutionalSessionsForUser(f.userId());
   }
 
   static void await(CountDownLatch latch) {

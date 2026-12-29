@@ -27,7 +27,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.InstitutionRolePr
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.PermissionRoleSeed;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ReplacePersonRolesUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.RevokePersonRoleUseCase;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.GuardianRelationship;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
@@ -40,19 +39,18 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@AutoConfigureMockMvc
+@Order(1)
 class RepresentativeRolePostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired EntityManager entityManager;
   @Autowired TransactionTemplate transaction;
@@ -68,7 +66,6 @@ class RepresentativeRolePostgresIntegrationTest extends DatabaseMigrationTestSup
   @Autowired RegisterGuardianDependentUseCase requests;
   @Autowired ResolveGuardianLinkUseCase reviews;
   @Autowired MockMvc mvc;
-  @MockitoBean MailSender mail;
 
   private UUID institution;
 

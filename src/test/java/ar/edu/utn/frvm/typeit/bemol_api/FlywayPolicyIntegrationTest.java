@@ -2,7 +2,6 @@ package ar.edu.utn.frvm.typeit.bemol_api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
 import java.io.IOException;
 import java.util.Properties;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +14,6 @@ import org.springframework.boot.flyway.autoconfigure.FlywayProperties;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.PropertiesLoaderUtils;
 
-@IntegrationTest
 class FlywayPolicyIntegrationTest {
 
   @ParameterizedTest

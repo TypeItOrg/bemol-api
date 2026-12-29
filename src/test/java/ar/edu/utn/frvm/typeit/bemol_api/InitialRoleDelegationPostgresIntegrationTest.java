@@ -3,10 +3,11 @@ package ar.edu.utn.frvm.typeit.bemol_api;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
-import ar.edu.utn.frvm.typeit.bemol_api.auth.services.InstitutionalAccountManagementUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.PermissionCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.enums.SystemRoleCode;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.exceptions.PermissionDelegationNotAllowedException;
@@ -18,16 +19,20 @@ import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @IntegrationTest
 class InitialRoleDelegationPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   @Autowired CreatePersonUseCase createPerson;
-  @MockitoBean InstitutionalAccountManagementUseCase invitations;
+
+  @BeforeEach
+  void stubInvitationDispatch() {
+    doReturn(null).when(institutionalAccountManagement).invite(any(), any(), any());
+  }
 
   @Test
   void rejectsAuthorityGrantWithoutPersistingAnAccount() {
@@ -166,7 +171,7 @@ class InitialRoleDelegationPostgresIntegrationTest extends DatabaseMigrationTest
         requireNonNull(
             jdbcTemplate.queryForObject(
                 "SELECT email FROM people WHERE person_id = ?", String.class, personId));
-    verify(invitations).invite(institutionId, personId, email);
+    verify(institutionalAccountManagement).invite(institutionId, personId, email);
   }
 
   private CreatePersonRequest request(

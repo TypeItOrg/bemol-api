@@ -17,7 +17,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.services.DocumentCatalogUseCase
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.TrainingPathDocumentRequirementService;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
 import ar.edu.utn.frvm.typeit.bemol_api.common.logging.RequestLoggingFilter;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.common.storage.StorageService;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.DocumentRequirementLevel;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.requests.ConfirmInstitutionLogoUploadRequest;
@@ -41,12 +40,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,7 +50,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @IntegrationTest
-@AutoConfigureMockMvc
 class InstitutionsDocumentsAuditPostgresIntegrationTest extends DatabaseMigrationTestSupport {
   private static final String BASE = "/api/v1/admin/audit-events";
   private static final String PRIVATE_EMAIL = "private-audit-contact@example.test";
@@ -72,8 +67,6 @@ class InstitutionsDocumentsAuditPostgresIntegrationTest extends DatabaseMigratio
   @Autowired DocumentCatalogUseCase catalog;
   @Autowired TrainingPathDocumentRequirementService pathRequirements;
   @Autowired TransactionTemplate transaction;
-  @MockitoBean MailSender mailSender;
-  @MockitoSpyBean StorageService storageService;
 
   @BeforeEach
   void isolateLogoStorageWrites() {

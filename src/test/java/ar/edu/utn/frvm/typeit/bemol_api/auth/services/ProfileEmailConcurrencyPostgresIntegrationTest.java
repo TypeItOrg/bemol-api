@@ -3,12 +3,9 @@ package ar.edu.utn.frvm.typeit.bemol_api.auth.services;
 import static ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData.createInstitution;
 import static ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData.createUser;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import ar.edu.utn.frvm.typeit.bemol_api.audit.services.AuditEventRecorder;
-import ar.edu.utn.frvm.typeit.bemol_api.auth.config.PasswordRecoveryProperties;
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.AccountEmailChangeToken;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.entities.InstitutionalPasswordResetToken;
 import ar.edu.utn.frvm.typeit.bemol_api.auth.filters.JwtAuthenticatedUser;
@@ -16,54 +13,24 @@ import ar.edu.utn.frvm.typeit.bemol_api.auth.payloads.requests.PasswordRecoveryR
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.PersonRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.payloads.person.UpdatePersonRequest;
-import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.OperatingContextResolver;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.services.UpdatePersonUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
-import ar.edu.utn.frvm.typeit.bemol_api.support.JpaAuditingTestConfig;
-import ar.edu.utn.frvm.typeit.bemol_api.support.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
-import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({
-  JpaAuditingTestConfig.class,
-  UpdatePersonUseCase.class,
-  AccountEmailChangeUseCase.class,
-  RequestInstitutionalPasswordRecoveryUseCase.class
-})
-@Testcontainers
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 @IntegrationTest
-class ProfileEmailConcurrencyPostgresIntegrationTest {
-  private static final Instant NOW = Instant.parse("2026-11-04T12:00:00Z");
-  private static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:18-alpine", "profile_email_concurrency");
+class ProfileEmailConcurrencyPostgresIntegrationTest extends DatabaseMigrationTestSupport {
 
   @Autowired private EntityManager entityManager;
   @Autowired private PlatformTransactionManager transactions;
@@ -72,38 +39,6 @@ class ProfileEmailConcurrencyPostgresIntegrationTest {
   @Autowired private UpdatePersonUseCase updateProfile;
   @Autowired private AccountEmailChangeUseCase emailChanges;
   @Autowired private RequestInstitutionalPasswordRecoveryUseCase recovery;
-
-  @MockitoBean private AuditEventRecorder audit;
-  @MockitoBean private PasswordEncoder encoder;
-  @MockitoBean private AccountAccessAuthorization access;
-  @MockitoBean private AccountActionRateLimiter limiter;
-  @MockitoBean private InstitutionalAccountManagementUseCase accounts;
-  @MockitoBean private OperatingContextResolver operatingContext;
-  @MockitoBean private SessionRevocationService sessions;
-  @MockitoBean private InstitutionalHostContext hostContext;
-  @MockitoBean private PasswordRecoveryProperties recoveryProperties;
-  @MockitoBean private Clock clock;
-
-  @DynamicPropertySource
-  static void databaseProperties(final DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-    registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-    registry.add("spring.flyway.enabled", () -> "true");
-    registry.add("spring.flyway.sql-migration-prefix", () -> "");
-  }
-
-  @BeforeEach
-  void setup() {
-    when(clock.instant()).thenReturn(NOW);
-    when(clock.getZone()).thenReturn(ZoneOffset.UTC);
-    when(clock.withZone(any()))
-        .thenAnswer(invocation -> Clock.fixed(NOW, invocation.getArgument(0)));
-    when(access.canManageInstitutionally(any(), any())).thenReturn(true);
-    when(recoveryProperties.tokenExpiration()).thenReturn(Duration.ofMinutes(30));
-  }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
@@ -161,10 +96,11 @@ class ProfileEmailConcurrencyPostgresIntegrationTest {
         resume.countDown();
       }
     }
-    verify(sessions).revokeInstitutionalSessionsForUser(fixture.principal().userId());
+    verify(sessionRevocation).revokeInstitutionalSessionsForUser(fixture.principal().userId());
   }
 
   private Fixture fixture() {
+    final Instant now = Instant.now();
     return tx(
         () -> {
           final var institution =
@@ -178,13 +114,13 @@ class ProfileEmailConcurrencyPostgresIntegrationTest {
                   null,
                   "replacement@example.com",
                   RequestInstitutionalPasswordRecoveryUseCase.hash(emailToken),
-                  NOW,
-                  NOW.plusSeconds(600)));
+                  now,
+                  now.plusSeconds(600)));
           entityManager.persist(
               InstitutionalPasswordResetToken.builder()
                   .user(user)
                   .tokenHash("old-reset-hash")
-                  .expiresAt(NOW.plusSeconds(600))
+                  .expiresAt(now.plusSeconds(600))
                   .build());
           entityManager.flush();
           return new Fixture(

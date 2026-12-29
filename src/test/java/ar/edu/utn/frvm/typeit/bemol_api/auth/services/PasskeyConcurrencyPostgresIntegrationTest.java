@@ -76,7 +76,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @IntegrationTest
 class PasskeyConcurrencyPostgresIntegrationTest {
   static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:17-alpine", "passkey_concurrency");
+      new PostgresTestDatabase("postgres:18-alpine", "passkey_concurrency");
 
   @Autowired private EntityManager entityManager;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -99,6 +99,7 @@ class PasskeyConcurrencyPostgresIntegrationTest {
     registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
     registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
     registry.add("spring.flyway.enabled", () -> "true");
+    registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/dev");
     registry.add("spring.flyway.sql-migration-prefix", () -> "");
   }
 

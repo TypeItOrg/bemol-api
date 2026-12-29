@@ -20,7 +20,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateShiftStatusUseCa
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateShiftUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateTrainingPathStatusUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.services.UpdateTrainingPathUseCase;
-import ar.edu.utn.frvm.typeit.bemol_api.common.mail.MailSender;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -31,7 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
@@ -44,7 +42,6 @@ class AcademicCatalogLifecyclePostgresIntegrationTest extends DatabaseMigrationT
   @Autowired UpdateShiftStatusUseCase updateShiftStatus;
   @Autowired UpdateAcademicSpaceStatusUseCase updateSpaceStatus;
   @Autowired TransactionTemplate transaction;
-  @MockitoBean MailSender mailSender;
 
   @ParameterizedTest
   @EnumSource(CatalogUpdate.class)

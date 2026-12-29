@@ -4,12 +4,11 @@ import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ar.edu.utn.frvm.typeit.bemol_api.DatabaseMigrationTestSupport;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.AcademicYear;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.StudyPlan;
 import ar.edu.utn.frvm.typeit.bemol_api.academic.entities.TrainingPath;
 import ar.edu.utn.frvm.typeit.bemol_api.authorization.exceptions.ScopedResourceNotFoundException;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.AcademicAccessGuard;
-import ar.edu.utn.frvm.typeit.bemol_api.authorization.services.ScopedAuthorizationService;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentApplication;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.entities.EnrollmentPeriod;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EnrollmentApplicationStatus;
@@ -19,15 +18,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.MissingRejectionRe
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.interfaces.EnrollmentApplicationRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.RejectEnrollmentApplicationRequest;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.ApproveEnrollmentApplicationUseCase;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentAdmissionHistory;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentApplicationCourseApprovalService;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentApplicationCourseAuthorization;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentApplicationPeriodService;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentApplicationResponseFactory;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentDocumentAudit;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentDocumentAuthorization;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentDocumentRequirementsService;
-import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.EnrollmentInstitutionLock;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.services.RejectEnrollmentApplicationUseCase;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Institution;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Person;
@@ -35,8 +25,6 @@ import ar.edu.utn.frvm.typeit.bemol_api.institutional.entities.Student;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.interfaces.StudentRepository;
 import ar.edu.utn.frvm.typeit.bemol_api.support.InstitutionalTestData;
 import ar.edu.utn.frvm.typeit.bemol_api.support.IntegrationTest;
-import ar.edu.utn.frvm.typeit.bemol_api.support.JpaAuditingTestConfig;
-import ar.edu.utn.frvm.typeit.bemol_api.support.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.time.LocalDate;
@@ -50,54 +38,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.transaction.annotation.Transactional;
 
-@DataJpaTest(
-    properties = {
-      "spring.flyway.enabled=true",
-      "spring.flyway.locations=classpath:db/migration",
-      "spring.flyway.sql-migration-prefix=",
-      "spring.jpa.hibernate.ddl-auto=validate"
-    })
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers
 @IntegrationTest
-@Import({
-  JpaAuditingTestConfig.class,
-  ar.edu.utn.frvm.typeit.bemol_api.audit.services.AuditEventRecorder.class,
-  EnrollmentInstitutionLock.class,
-  AcademicAccessGuard.class,
-  EnrollmentApplicationResponseFactory.class,
-  EnrollmentApplicationCourseAuthorization.class,
-  EnrollmentDocumentRequirementsService.class,
-  EnrollmentDocumentAudit.class,
-  EnrollmentAdmissionHistory.class,
-  ApproveEnrollmentApplicationUseCase.class,
-  RejectEnrollmentApplicationUseCase.class
-})
-class EnrollmentResolutionPostgresIntegrationTest {
-
-  static final PostgresTestDatabase POSTGRES =
-      new PostgresTestDatabase("postgres:18-alpine", "enrollment_resolution");
-
-  @MockitoBean private EnrollmentApplicationCourseApprovalService applicationCourseApprovalService;
-
-  @MockitoBean(name = "scopedAuthorization")
-  private ScopedAuthorizationService authorization;
-
-  @MockitoBean private EnrollmentApplicationPeriodService periods;
-
-  @MockitoBean
-  private ar.edu.utn.frvm.typeit.bemol_api.institutional.services.OperatingContextResolver
-      operatingContext;
-
-  @MockitoBean private EnrollmentDocumentAuthorization documentAuthorization;
+@Transactional
+class EnrollmentResolutionPostgresIntegrationTest extends DatabaseMigrationTestSupport {
 
   @Autowired private EntityManager entityManager;
   @Autowired private EnrollmentApplicationRepository enrollmentApplicationRepository;
@@ -113,16 +58,9 @@ class EnrollmentResolutionPostgresIntegrationTest {
   private EnrollmentPeriod enrollmentPeriod;
   private UUID resolverPersonId;
 
-  @DynamicPropertySource
-  static void databaseProperties(final DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-    registry.add("spring.datasource.username", POSTGRES::getUsername);
-    registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-  }
-
   @BeforeEach
   void seedFixture() {
+    authenticatePlatformAdministrator();
     institution = InstitutionalTestData.createInstitution(entityManager, "cons-enrollment");
     person = InstitutionalTestData.person(institution, "30000001");
     InstitutionalTestData.persist(entityManager, person);
