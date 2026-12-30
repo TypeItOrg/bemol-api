@@ -8,6 +8,7 @@ import ar.edu.utn.frvm.typeit.bemol_api.enrollment.enums.EnrollmentApplicationSt
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.EnrollmentMessages;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.exceptions.InstrumentReportExportException;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ApplicationReportQuery;
+import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ApplicationReportResponse.Association;
 import ar.edu.utn.frvm.typeit.bemol_api.enrollment.payloads.ApplicationReportResponse.Row;
 import ar.edu.utn.frvm.typeit.bemol_api.institutional.enums.RecordedSex;
 import java.time.LocalDateTime;
@@ -178,10 +179,7 @@ public class ApplicationReportExportUseCase {
     return row.associations().stream()
         .map(
             entry ->
-                (entry.levelName() == null ? "Sin nivel" : entry.levelName())
-                    + " · "
-                    + entry.spaceName()
-                    + (entry.instrumentName() == null ? "" : " · " + entry.instrumentName())
+                spaceWithLevel(entry)
                     + " ("
                     + entry.planName()
                     + " · v"
@@ -190,19 +188,35 @@ public class ApplicationReportExportUseCase {
         .collect(Collectors.joining("\n\n"));
   }
 
-  // The training path already heads the row, so each space only adds its level.
   private static String spaces(final Row row) {
     if (row.associations().isEmpty()) {
       return "Sin espacios asociados";
     }
-    return row.associations().stream()
-        .map(
-            entry ->
-                entry.spaceName()
-                    + (entry.instrumentName() == null ? "" : " · " + entry.instrumentName())
-                    + "\n"
-                    + (entry.levelName() == null ? "Sin nivel" : entry.levelName()))
+
+    final var groups =
+        row.associations().stream()
+            .collect(
+                Collectors.groupingBy(
+                    entry -> planLabel(row.trainingPath(), entry),
+                    LinkedHashMap::new,
+                    Collectors.mapping(
+                        ApplicationReportExportUseCase::spaceWithLevel, Collectors.joining("\n"))));
+    return groups.entrySet().stream()
+        .map(group -> group.getKey() + "\n" + group.getValue())
         .collect(Collectors.joining("\n\n"));
+  }
+
+  private static String planLabel(final String path, final Association entry) {
+    final var name = entry.planName();
+    final var label = name.contains(path) ? name : path + " · " + name;
+    return entry.planVersion() > 1 ? label + " · Versión " + entry.planVersion() : label;
+  }
+
+  private static String spaceWithLevel(final Association entry) {
+    return (entry.levelName() == null ? "Sin nivel" : entry.levelName())
+        + " · "
+        + entry.spaceName()
+        + (entry.instrumentName() == null ? "" : " · " + entry.instrumentName());
   }
 
   private static Object orUnknown(final @Nullable Object value) {
